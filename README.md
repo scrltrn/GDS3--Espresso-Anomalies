@@ -8,9 +8,9 @@ A cozy-horror night shift where you brew coffee, check IDs and try not to serve 
 
 | Name | Student No | GitHub | Role |
 |------|------------|--------|------|
-| Azal Tayyab | TBD | TBD | Pixel art, lighting, UI, AI glitch SFX |
-| Omer Yigit Satil | TBD | TBD | Game design, C# systems, Unity audio integration |
-| Merve Meva Satil | TBD | TBD | Sound design & recording, narrative, licences |
+| Azal Tayyab | 2404040002 | cinnominbon | Pixel art, lighting, UI, AI glitch SFX |
+| Omer Yigit Satil | --- | Cerezzass | Game design, C# systems, Unity audio integration |
+| Merve Meva Satil | 240404018 | scrltrn | Sound design & recording, narrative, licences |
 
 ---
 
