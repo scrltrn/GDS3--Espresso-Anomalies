@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1ede6bd8a5d7a14b9fa82530b34ba22, type: 3}
+  m_Name: NightShiftDialoguePool
+  m_EditorClassIdentifier: Assembly-CSharp::NightShift.Patrons.DialoguePoolSO
+  EspressoOrders:
+  - Rain's relentless tonight... One sharp Espresso, please. Here's my ID.
+  - Double shift at the harbour. Just an Espresso to keep my eyes open.
+  - Evening. One Espresso, hot and clean. My transit card is on the counter.
+  - Feels colder than usual outside. Pull me a quick Espresso?
+  CappuccinoOrders:
+  - Hey, could I get a warm Cappuccino? Extra velvety foam if you can.
+  - "Something comforting against that storm\u2014one Cappuccino, please."
+  - My hands are freezing. One Cappuccino, and here is my Crossroads ID.
+  - Late train got cancelled again... Make it a Cappuccino tonight.
+  MidnightDripOrders:
+  - One Black Midnight Drip, filled right to the rim. ID's on the board.
+  - "No milk, no fuss\u2014just a mug of Black Midnight Drip."
+  - Long walk past the neon district. Pour me a Black Midnight Drip.
+  - Smells warm in here. I'll take a Black Midnight Drip, please.
+  ImpatientLines:
+  - "Excuse me\u2014is that drink almost ready? I don't want to stay out late."
+  - '*Taps counter* Sorry to rush, the streets feel strange tonight...'
+  - Any minute now? My bus leaves soon!
+  ServedPerfectLines:
+  - "Incredible crema\u2014best cup on the Crossroads! Keep the extra tip."
+  - Spot on! That warms the soul. Here's a little extra for you.
+  - Perfection in a mug. Stay safe behind that counter tonight.
+  ServedGoodLines:
+  - Thanks, that hits the spot. Have a quiet shift.
+  - "Solid cup. Appreciate it\u2014goodnight!"
+  - Warm enough for the walk home. Cheers.
+  ServedBadOrWrongLines:
+  - "Wait... this tastes burnt\u2014or isn't what I ordered at all."
+  - "Ugh, did you mix up my order? I expected better from this caf\xE9."
+  - That's barely drinkable... I won't be recommending this shift.
+  HumanFalseRejectLines:
+  - What?! Sounding the alarm on ME?! My ID is completely legitimate!
+  - "Are you out of your mind?! I'm reporting this caf\xE9 to the Bureau!"
+  - Hey! I'm human! Check your eyes before you hit that alarm!
+  MimicExposedLines:
+  - "Khh\u2014HOW DID YOU SPOT THE SEAL?! WE ALMOST HAD THE SHAPE RIGHT..."
+  - "Ssshhk\u2014THE INK WAS SUPPOSED TO FOOL YOU, LITTLE BARISTA..."
+  - "ERR//SKIN_MISMATCH\u2014NEXT TIME WE WEAR A BETTER FACE!"
+  MimicBreachedLines:
+  - Mm... warm coffee... AND AN INVITATION INSIDE. THANK YOU, BARISTA.
+  - YOU SERVED US WILLINGLY. THE CROSSROADS DOOR OPENS WIDER...
+  - DELICIOUS. ONE MORE SEAT AT YOUR COUNTER BELONGS TO US NOW.

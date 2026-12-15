@@ -1,0 +1,446 @@
+using UnityEngine;
+
+namespace NightShift.Audio
+{
+    /// <summary>
+    /// Manages all 23 GDD audio cues, layered time-of-night ambience, pitch-driven milk steaming,
+    /// extraction sputtering cues, and synthesized PCM fallbacks when a SoundBankSO slot is empty.
+    /// </summary>
+    public class AudioManager : MonoBehaviour
+    {
+        public static AudioManager Instance { get; private set; }
+
+        [SerializeField] private SoundBankSO soundBank;
+        [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.7f;
+        [Range(0f, 1f)] [SerializeField] private float sfxVolume = 0.85f;
+
+        private AudioSource _musicSource;
+        private AudioSource _rainSource;
+        private AudioSource _roomToneSource;
+        private AudioSource _neonBuzzSource;
+        private AudioSource _nightDroneSource;
+
+        private AudioSource _grinderSource;
+        private AudioSource _extractionSource;
+        private AudioSource _steamSource;
+        private AudioSource _oneShotSource;
+
+        // Synthesized fallback clips so zero slots ever play silence
+        private AudioClip _fbRain, _fbRoom, _fbNeon, _fbDrone, _fbLofi;
+        private AudioClip _fbBell, _fbStep, _fbSwitch, _fbGrinder, _fbTamp;
+        private AudioClip _fbExtract, _fbSteam, _fbCupSlide, _fbCoins, _fbClipboard;
+        private AudioClip _fbFingerTap, _fbAlarm, _fbMimicReveal, _fbMimicAttack;
+        private AudioClip _fbRepLoss, _fbNote, _fbClick, _fbPass, _fbFail;
+
+        private float _droneTargetBlend;
+        private float _neonTargetBlend;
+        private bool _isPausedDuck;
+
+        public float MusicVolume => musicVolume;
+        public float SfxVolume => sfxVolume;
+        public SoundBankSO SoundBank => soundBank;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+
+            BuildSources();
+            GenerateFallbackClips();
+            StartAmbienceAndMusic();
+        }
+
+        public void AssignSoundBank(SoundBankSO bank)
+        {
+            soundBank = bank;
+        }
+
+        private void BuildSources()
+        {
+            _musicSource      = CreateLoopSource("Music_LoFi", true);
+            _rainSource       = CreateLoopSource("Ambience_Rain", true);
+            _roomToneSource   = CreateLoopSource("Ambience_RoomTone", true);
+            _neonBuzzSource   = CreateLoopSource("Ambience_NeonBuzz", true);
+            _nightDroneSource = CreateLoopSource("Ambience_NightDrone", true);
+
+            _grinderSource    = CreateLoopSource("Loop_Grinder", true);
+            _extractionSource = CreateLoopSource("Loop_Extraction", true);
+            _steamSource      = CreateLoopSource("Loop_SteamWand", true);
+            _oneShotSource    = CreateLoopSource("SFX_OneShots", false);
+        }
+
+        private AudioSource CreateLoopSource(string childName, bool loop)
+        {
+            var go = new GameObject(childName);
+            go.transform.SetParent(transform, false);
+            var src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = loop;
+            src.spatialBlend = 0f;
+            return src;
+        }
+
+        private void StartAmbienceAndMusic()
+        {
+            _musicSource.clip      = Pick(soundBank != null ? soundBank.LofiBackgroundTrack : null, _fbLofi);
+            _rainSource.clip       = Pick(soundBank != null ? soundBank.RainOnWindow : null, _fbRain);
+            _roomToneSource.clip   = Pick(soundBank != null ? soundBank.CafeRoomTone : null, _fbRoom);
+            _neonBuzzSource.clip   = Pick(soundBank != null ? soundBank.NeonSignBuzz : null, _fbNeon);
+            _nightDroneSource.clip = Pick(soundBank != null ? soundBank.LowNightDrone : null, _fbDrone);
+
+            _grinderSource.clip    = Pick(soundBank != null ? soundBank.CoffeeGrinder : null, _fbGrinder);
+            _extractionSource.clip = Pick(soundBank != null ? soundBank.EspressoExtraction : null, _fbExtract);
+            _steamSource.clip      = Pick(soundBank != null ? soundBank.MilkSteamWand : null, _fbSteam);
+
+            _musicSource.Play();
+            _rainSource.Play();
+            _roomToneSource.Play();
+            _neonBuzzSource.Play();
+            _nightDroneSource.Play();
+
+            ApplyVolumes();
+        }
+
+        private void Update()
+        {
+            ApplyVolumes();
+        }
+
+        public void SetMusicVolume(float value)
+        {
+            musicVolume = Mathf.Clamp01(value);
+            ApplyVolumes();
+        }
+
+        public void SetSfxVolume(float value)
+        {
+            sfxVolume = Mathf.Clamp01(value);
+            ApplyVolumes();
+        }
+
+        public void SetPausedDuck(bool paused)
+        {
+            _isPausedDuck = paused;
+            ApplyVolumes();
+        }
+
+        /// <summary>
+        /// Updates ambient layers across the shift (progress 0.0 = 18:00, 0.5 = 00:00, 1.0 = 06:00).
+        /// </summary>
+        public void UpdateTimeOfNightAmbience(float normalizedShiftProgress, float neonFlickerFactor)
+        {
+            // Neon buzz active from 18:00 onward, modulated by neon flicker
+            _neonTargetBlend = Mathf.Clamp01(0.25f + normalizedShiftProgress * 0.55f) * Mathf.Lerp(0.4f, 1.0f, neonFlickerFactor);
+
+            // Low night drone creeps in after 00:00 (normalized >= 0.5)
+            _droneTargetBlend = normalizedShiftProgress >= 0.5f
+                ? Mathf.Clamp01((normalizedShiftProgress - 0.5f) * 2.2f)
+                : 0f;
+        }
+
+        private void ApplyVolumes()
+        {
+            float duck = _isPausedDuck ? 0.45f : 1.0f;
+
+            if (_musicSource != null) _musicSource.volume = musicVolume * 0.36f * duck;
+            if (_rainSource != null) _rainSource.volume = sfxVolume * 0.26f * duck;
+            if (_roomToneSource != null) _roomToneSource.volume = sfxVolume * 0.18f * duck;
+            if (_neonBuzzSource != null) _neonBuzzSource.volume = sfxVolume * 0.14f * _neonTargetBlend * duck;
+            if (_nightDroneSource != null) _nightDroneSource.volume = musicVolume * 0.42f * _droneTargetBlend * duck;
+            if (_oneShotSource != null) _oneShotSource.volume = sfxVolume;
+        }
+
+        // ─── Continuous Brewing Loops (#9, #11, #12) ─────────────────────────────
+
+        public void SetGrinderLoop(bool active)
+        {
+            if (_grinderSource == null) return;
+            _grinderSource.volume = sfxVolume * 0.55f;
+            if (active && !_grinderSource.isPlaying) _grinderSource.Play();
+            else if (!active && _grinderSource.isPlaying) _grinderSource.Stop();
+        }
+
+        /// <summary>
+        /// #11 Espresso extraction: pump (0..0.2), smooth pour (0.2..0.88), sputtering near burning (>0.88).
+        /// </summary>
+        public void SetExtractionLoop(bool active, float extractionProgress)
+        {
+            if (_extractionSource == null) return;
+            if (!active)
+            {
+                if (_extractionSource.isPlaying) _extractionSource.Stop();
+                return;
+            }
+
+            if (!_extractionSource.isPlaying) _extractionSource.Play();
+
+            if (extractionProgress < 0.22f)
+            {
+                _extractionSource.pitch = 0.82f;
+                _extractionSource.volume = sfxVolume * 0.52f;
+            }
+            else if (extractionProgress <= 0.88f)
+            {
+                _extractionSource.pitch = Mathf.Lerp(0.95f, 1.12f, (extractionProgress - 0.22f) / 0.66f);
+                _extractionSource.volume = sfxVolume * 0.58f;
+            }
+            else
+            {
+                // Sputtering warning before burning
+                float sputter = Mathf.PerlinNoise(Time.time * 26f, 1.7f);
+                _extractionSource.pitch = 1.28f + sputter * 0.35f;
+                _extractionSource.volume = sfxVolume * (0.42f + sputter * 0.35f);
+            }
+        }
+
+        /// <summary>
+        /// #12 Milk steam wand: pitch rises smoothly as milk heats (0 = cold 20C, ~0.68 = sweet spot 65C, 1 = scalding 95C).
+        /// </summary>
+        public void SetSteamLoop(bool active, float normalizedTemp)
+        {
+            if (_steamSource == null) return;
+            if (!active)
+            {
+                if (_steamSource.isPlaying) _steamSource.Stop();
+                return;
+            }
+
+            if (!_steamSource.isPlaying) _steamSource.Play();
+            _steamSource.pitch = Mathf.Lerp(0.80f, 1.52f, Mathf.Clamp01(normalizedTemp));
+            _steamSource.volume = sfxVolume * 0.50f;
+        }
+
+        public void StopAllBrewingLoops()
+        {
+            SetGrinderLoop(false);
+            SetExtractionLoop(false, 0f);
+            SetSteamLoop(false, 0f);
+        }
+
+        // ─── One-Shot Triggers (#6 - #8, #10, #13 - #23) ─────────────────────────
+
+        public void PlayDoorBell()       => PlayOneShot(soundBank?.DoorBell, _fbBell, 0.78f, 1f);
+        public void PlayFootstep()       => PlayOneShot(soundBank?.PatronFootsteps, _fbStep, 0.35f, Random.Range(0.92f, 1.08f));
+        public void PlayStationSwitch()  => PlayOneShot(soundBank?.StationSwitch, _fbSwitch, 0.45f, Random.Range(0.96f, 1.04f));
+        public void PlayTamp()           => PlayOneShot(soundBank?.Tamp, _fbTamp, 0.70f, Random.Range(0.95f, 1.05f));
+        public void PlayCupSlide()       => PlayOneShot(soundBank?.CupSlidesOnCounter, _fbCupSlide, 0.65f, 1f);
+
+        public void PlayCoinsAndTip(bool perfectTip)
+        {
+            PlayOneShot(soundBank?.CoinsAndTip, _fbCoins, 0.80f, perfectTip ? 1.14f : 1.0f);
+        }
+
+        public void PlayIdClipboard()    => PlayOneShot(soundBank?.IdCardAndClipboard, _fbClipboard, 0.62f, Random.Range(0.96f, 1.05f));
+        public void PlayFingerTap()      => PlayOneShot(soundBank?.ImpatientFingerTapping, _fbFingerTap, 0.48f, Random.Range(0.95f, 1.12f));
+        public void PlaySecurityAlarm()  => PlayOneShot(soundBank?.SecurityAlarm, _fbAlarm, 0.85f, 1f);
+        public void PlayMimicReveal()    => PlayOneShot(soundBank?.MimicRevealStinger, _fbMimicReveal, 0.92f, 1f);
+        public void PlayMimicAttack()    => PlayOneShot(soundBank?.MimicAttackGlitch, _fbMimicAttack, 1.0f, 1f);
+        public void PlayRepLoss()        => PlayOneShot(soundBank?.WrongDrinkOrRepLoss, _fbRepLoss, 0.78f, 0.95f);
+        public void PlayManagementNote() => PlayOneShot(soundBank?.ManagementNote, _fbNote, 0.72f, 1f);
+        public void PlayButtonClick()    => PlayOneShot(soundBank?.ButtonClick, _fbClick, 0.50f, Random.Range(0.97f, 1.03f));
+
+        public void PlayShiftEndJingle(bool passed)
+        {
+            StopAllBrewingLoops();
+            if (passed) PlayOneShot(soundBank?.ShiftPassJingle, _fbPass, 0.88f, 1f);
+            else PlayOneShot(soundBank?.ShiftFailJingle, _fbFail, 0.88f, 1f);
+        }
+
+        private void PlayOneShot(AudioClip custom, AudioClip fallback, float volumeScale, float pitch)
+        {
+            AudioClip clip = Pick(custom, fallback);
+            if (clip == null || _oneShotSource == null) return;
+            _oneShotSource.pitch = pitch;
+            _oneShotSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale * sfxVolume));
+        }
+
+        private static AudioClip Pick(AudioClip custom, AudioClip fallback)
+        {
+            return custom != null ? custom : fallback;
+        }
+
+        // ─── Procedural PCM Synthesizer (5 ms fade envelopes, zero clicks) ───────
+
+        private void GenerateFallbackClips()
+        {
+            const int sr = 22050;
+            var rng = new System.Random(1806);
+
+            _fbRain = MakeClip("FB_Rain", sr, 4.0f, (t, i, n) =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float mod = 0.82f + 0.18f * Mathf.Sin(t * Mathf.PI * 0.5f);
+                return white * 0.18f * mod;
+            }, lowPassAlpha: 0.14f);
+
+            _fbRoom = MakeClip("FB_RoomTone", sr, 3.0f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * 60f * t) * 0.16f +
+                Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.08f);
+
+            _fbNeon = MakeClip("FB_NeonBuzz", sr, 2.5f, (t, i, n) =>
+            {
+                float stutter = Mathf.Sin(t * 19f) > -0.55f ? 1f : 0.15f;
+                float saw = (t * 100f % 1f) * 2f - 1f;
+                return saw * 0.14f * stutter;
+            }, lowPassAlpha: 0.25f);
+
+            _fbDrone = MakeClip("FB_NightDrone", sr, 4.0f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * 55f * t) * 0.24f +
+                Mathf.Sin(2f * Mathf.PI * 55.5f * t) * 0.20f +
+                Mathf.Sin(2f * Mathf.PI * 82.4f * t) * 0.12f);
+
+            // Warm 8-second lo-fi chord progression (Fmaj7 -> Em7 -> Dm7 -> Cmaj7)
+            float[][] chords =
+            {
+                new[] { 174.61f, 220.00f, 261.63f, 329.63f },
+                new[] { 164.81f, 196.00f, 246.94f, 293.66f },
+                new[] { 146.83f, 174.61f, 220.00f, 261.63f },
+                new[] { 130.81f, 164.81f, 196.00f, 246.94f }
+            };
+            _fbLofi = MakeClip("FB_LoFi", sr, 8.0f, (t, i, n) =>
+            {
+                int cIdx = Mathf.Clamp((int)(t / 2.0f), 0, 3);
+                float localT = t % 2.0f;
+                float env = Mathf.Exp(-localT * 0.85f) * Mathf.Clamp01(localT * 25f);
+                float sum = 0f;
+                for (int k = 0; k < 4; k++)
+                {
+                    sum += Mathf.Sin(2f * Mathf.PI * chords[cIdx][k] * t) * 0.11f;
+                }
+                return sum * env;
+            });
+
+            _fbBell = MakeClip("FB_DoorBell", sr, 0.75f, (t, i, n) =>
+            {
+                float f = t < 0.16f ? 1046.5f : 783.99f;
+                float lt = t < 0.16f ? t : t - 0.16f;
+                return Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-lt * 6.5f) * 0.45f;
+            });
+
+            _fbStep = MakeClip("FB_Footstep", sr, 0.09f, (t, i, n) =>
+                ((float)(rng.NextDouble() * 2.0 - 1.0) * 0.3f + Mathf.Sin(2f * Mathf.PI * 150f * t) * 0.35f) * Mathf.Exp(-t * 36f),
+                lowPassAlpha: 0.30f);
+
+            _fbSwitch = MakeClip("FB_StationSwitch", sr, 0.07f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(420f, 220f, t / 0.07f) * t) * Mathf.Exp(-t * 42f) * 0.4f);
+
+            _fbGrinder = MakeClip("FB_Grinder", sr, 0.8f, (t, i, n) =>
+            {
+                float nse = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float motor = Mathf.Sin(2f * Mathf.PI * 135f * t);
+                return (nse * 0.28f + motor * 0.22f) * (0.8f + 0.2f * Mathf.Sin(t * 55f));
+            }, lowPassAlpha: 0.35f);
+
+            _fbTamp = MakeClip("FB_Tamp", sr, 0.16f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(170f, 65f, t / 0.16f) * t) * Mathf.Exp(-t * 22f) * 0.65f);
+
+            _fbExtract = MakeClip("FB_Extraction", sr, 1.2f, (t, i, n) =>
+            {
+                float pump = Mathf.Sin(2f * Mathf.PI * 92f * t) * 0.20f;
+                float pour = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f;
+                return pump + pour;
+            }, lowPassAlpha: 0.24f);
+
+            _fbSteam = MakeClip("FB_Steam", sr, 1.0f, (t, i, n) =>
+                (float)(rng.NextDouble() * 2.0 - 1.0) * 0.28f, lowPassAlpha: 0.48f);
+
+            _fbCupSlide = MakeClip("FB_CupSlide", sr, 0.24f, (t, i, n) =>
+                ((float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f + Mathf.Sin(2f * Mathf.PI * 620f * t) * 0.10f) * Mathf.Exp(-t * 9f),
+                lowPassAlpha: 0.22f);
+
+            _fbCoins = MakeClip("FB_Coins", sr, 0.38f, (t, i, n) =>
+            {
+                float c1 = Mathf.Sin(2f * Mathf.PI * 1760f * t) * Mathf.Exp(-t * 16f);
+                float c2 = t > 0.09f ? Mathf.Sin(2f * Mathf.PI * 2349f * (t - 0.09f)) * Mathf.Exp(-(t - 0.09f) * 14f) : 0f;
+                return (c1 + c2) * 0.36f;
+            });
+
+            _fbClipboard = MakeClip("FB_Clipboard", sr, 0.14f, (t, i, n) =>
+                (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 20f) * 0.32f, lowPassAlpha: 0.42f);
+
+            _fbFingerTap = MakeClip("FB_FingerTap", sr, 0.055f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * 540f * t) * Mathf.Exp(-t * 55f) * 0.42f);
+
+            _fbAlarm = MakeClip("FB_Alarm", sr, 0.65f, (t, i, n) =>
+            {
+                float freq = ((int)(t * 8f) % 2 == 0) ? 680f : 510f;
+                return Mathf.Clamp(Mathf.Sin(2f * Mathf.PI * freq * t) * 1.8f, -0.5f, 0.5f);
+            });
+
+            _fbMimicReveal = MakeClip("FB_MimicReveal", sr, 0.95f, (t, i, n) =>
+            {
+                float f = 240f + Mathf.Sin(t * 62f) * 190f;
+                float glitch = Mathf.Sin(2f * Mathf.PI * f * t) * ((int)(t * 28f) % 3 == 0 ? -1f : 1f);
+                return glitch * Mathf.Exp(-t * 2.4f) * 0.52f;
+            });
+
+            _fbMimicAttack = MakeClip("FB_MimicAttack", sr, 1.5f, (t, i, n) =>
+            {
+                float sub = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(110f, 38f, t / 1.5f) * t) * 0.55f;
+                float harsh = ((float)(rng.NextDouble() * 2.0 - 1.0)) * (((int)(t * 36f) % 2 == 0) ? 0.55f : 0.1f);
+                return Mathf.Clamp((sub + harsh) * Mathf.Exp(-t * 1.5f), -0.85f, 0.85f);
+            });
+
+            _fbRepLoss = MakeClip("FB_RepLoss", sr, 0.28f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(190f, 95f, t / 0.28f) * t) * Mathf.Exp(-t * 9f) * 0.55f);
+
+            _fbNote = MakeClip("FB_Note", sr, 0.18f, (t, i, n) =>
+                ((float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f + Mathf.Sin(2f * Mathf.PI * 920f * t) * 0.2f) * Mathf.Exp(-t * 16f),
+                lowPassAlpha: 0.5f);
+
+            _fbClick = MakeClip("FB_Click", sr, 0.03f, (t, i, n) =>
+                Mathf.Sin(2f * Mathf.PI * 980f * t) * Mathf.Exp(-t * 90f) * 0.35f);
+
+            float[] winNotes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+            _fbPass = MakeClip("FB_ShiftPass", sr, 0.95f, (t, i, n) =>
+            {
+                int idx = Mathf.Clamp((int)(t / 0.20f), 0, 3);
+                float lt = t - idx * 0.20f;
+                return Mathf.Sin(2f * Mathf.PI * winNotes[idx] * t) * Mathf.Exp(-lt * 5.0f) * 0.42f;
+            });
+
+            float[] loseNotes = { 392.0f, 349.23f, 311.13f, 261.63f };
+            _fbFail = MakeClip("FB_ShiftFail", sr, 1.1f, (t, i, n) =>
+            {
+                int idx = Mathf.Clamp((int)(t / 0.24f), 0, 3);
+                float lt = t - idx * 0.24f;
+                return Mathf.Sin(2f * Mathf.PI * loseNotes[idx] * t) * Mathf.Exp(-lt * 4.2f) * 0.42f;
+            });
+        }
+
+        private delegate float SampleFn(float timeSec, int index, int totalSamples);
+
+        private static AudioClip MakeClip(string clipName, int sampleRate, float durationSec, SampleFn fn, float lowPassAlpha = 1f)
+        {
+            int count = Mathf.Max(64, Mathf.RoundToInt(sampleRate * durationSec));
+            float[] data = new float[count];
+            int fadeSamples = Mathf.Min(count / 4, Mathf.Max(16, Mathf.RoundToInt(sampleRate * 0.005f)));
+            float prev = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = (float)i / sampleRate;
+                float raw = fn(t, i, count);
+                if (lowPassAlpha < 0.999f)
+                {
+                    prev += lowPassAlpha * (raw - prev);
+                    raw = prev;
+                }
+
+                float env = 1f;
+                if (i < fadeSamples) env = (float)i / fadeSamples;
+                else if (i > count - fadeSamples) env = (float)(count - i) / fadeSamples;
+
+                data[i] = Mathf.Clamp(raw * env, -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create(clipName, count, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+    }
+}

@@ -1,0 +1,673 @@
+using System;
+using System.Collections.Generic;
+using NightShift.Audio;
+using NightShift.Brewing;
+using NightShift.Patrons;
+using NightShift.Player;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NightShift.Core
+{
+    public enum GameState
+    {
+        Title = 0,
+        Playing = 1,
+        Paused = 2,
+        Ended = 3
+    }
+
+    public class NightShiftGameManager : MonoBehaviour
+    {
+        public static NightShiftGameManager Instance { get; private set; }
+
+        [Header("Shift Rules & Balance")]
+        public int TargetCoins = 250;
+        public int StartingReputation = 5;
+        public int MaxMimicBreaches = 3;
+        public int MimicCatchBounty = 15;
+        public float ShiftDurationSeconds = 480f; // 8 real minutes (18:00 -> 06:00)
+        public float BasePatronPatienceSeconds = 54f;
+
+        [Header("Scene References")]
+        [SerializeField] private HybridFPSController playerController;
+        [SerializeField] private CafeAtmosphereController atmosphere;
+        [SerializeField] private EspressoMachineStation espressoStation;
+        [SerializeField] private MidnightDripStation dripStation;
+        [SerializeField] private IdClipboardInteractable idClipboard;
+        [SerializeField] private Transform patronDoorSpawn;
+        [SerializeField] private Transform patronCounterSpot;
+        [SerializeField] private Transform baristaLookTarget;
+        [SerializeField] private DialoguePoolSO dialoguePool;
+
+        private GameState _state = GameState.Title;
+        private float _elapsedShiftSeconds;
+        private int _coins;
+        private int _reputation;
+        private int _mimicsBreached;
+        private int _mimicsCaught;
+        private int _humansServed;
+        private int _perfectDrinksServed;
+        private bool _shiftWon;
+        private string _endReason = string.Empty;
+
+        private PatronController _activePatron;
+        private float _nextPatronTimer = 1.6f;
+        private int _lastArchetypeIndex = -1;
+        private bool _impatientLineShown;
+
+        private bool _idOverlayOpen;
+        private bool _notesOverlayOpen;
+        private bool _note22Pinned;
+        private bool _note00Pinned;
+
+        private string _currentDialogueSpeaker = string.Empty;
+        private string _currentDialogueText = string.Empty;
+        private string _feedbackBannerText = string.Empty;
+        private Color _feedbackBannerColor = Color.white;
+        private float _feedbackBannerTimer;
+        private float _glitchFlashTimer;
+
+        private Vector3 _playerInitialPos;
+        private Quaternion _playerInitialRot;
+        private readonly List<string> _pinnedNotes = new List<string>();
+
+        public event Action<GameState> StateChanged;
+
+        public GameState State => _state;
+        public int Coins => _coins;
+        public int Reputation => _reputation;
+        public int MimicsBreached => _mimicsBreached;
+        public int MimicsCaught => _mimicsCaught;
+        public int HumansServed => _humansServed;
+        public int PerfectDrinksServed => _perfectDrinksServed;
+        public bool ShiftWon => _shiftWon;
+        public string EndReason => _endReason;
+
+        public float NormalizedShiftProgress => Mathf.Clamp01(_elapsedShiftSeconds / Mathf.Max(30f, ShiftDurationSeconds));
+        public bool HasWaitingPatron => _activePatron != null && _activePatron.IsWaitingAtCounter;
+        public PatronController ActivePatron => _activePatron;
+        public DrinkType CurrentPatronOrder => HasWaitingPatron ? _activePatron.Encounter.OrderedDrink : DrinkType.None;
+        public Transform BaristaLookTarget => baristaLookTarget;
+
+        public bool IsIdOverlayOpen => _idOverlayOpen;
+        public bool IsNotesOverlayOpen => _notesOverlayOpen;
+        public bool IsOverlayOpen => _idOverlayOpen || _notesOverlayOpen;
+
+        public string CurrentDialogueSpeaker => _currentDialogueSpeaker;
+        public string CurrentDialogueText => _currentDialogueText;
+        public string FeedbackBannerText => _feedbackBannerTimer > 0f ? _feedbackBannerText : string.Empty;
+        public Color FeedbackBannerColor => _feedbackBannerColor;
+        public float GlitchFlashAlpha => Mathf.Clamp01(_glitchFlashTimer);
+        public IReadOnlyList<string> PinnedNotes => _pinnedNotes;
+        public HybridFPSController Player => playerController;
+        public EspressoMachineStation EspressoStation => espressoStation;
+        public MidnightDripStation DripStation => dripStation;
+
+        public void ConfigureReferences(
+            HybridFPSController player,
+            CafeAtmosphereController atmo,
+            EspressoMachineStation espresso,
+            MidnightDripStation drip,
+            IdClipboardInteractable clipboard,
+            Transform doorSpawn,
+            Transform counterSpot,
+            Transform lookTarget,
+            DialoguePoolSO pool)
+        {
+            playerController = player;
+            atmosphere = atmo;
+            espressoStation = espresso;
+            dripStation = drip;
+            idClipboard = clipboard;
+            patronDoorSpawn = doorSpawn;
+            patronCounterSpot = counterSpot;
+            baristaLookTarget = lookTarget;
+            dialoguePool = pool;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+
+            if (dialoguePool == null)
+            {
+                dialoguePool = ScriptableObject.CreateInstance<DialoguePoolSO>();
+            }
+            if (playerController != null)
+            {
+                _playerInitialPos = playerController.transform.position;
+                _playerInitialRot = playerController.transform.rotation;
+            }
+        }
+
+        private void Start()
+        {
+            EnterTitleState();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;
+        }
+
+        public void EnterTitleState()
+        {
+            Time.timeScale = 1f;
+            ClearActivePatron();
+            CloseAllOverlays();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopAllBrewingLoops();
+                AudioManager.Instance.SetPausedDuck(false);
+            }
+
+            if (atmosphere != null && playerController != null)
+            {
+                atmosphere.SetTitleCameraActive(true, playerController.PlayerCamera);
+            }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SetState(GameState.Title);
+        }
+
+        public void StartShift()
+        {
+            Time.timeScale = 1f;
+            _elapsedShiftSeconds = 0f;
+            _coins = 0;
+            _reputation = StartingReputation;
+            _mimicsBreached = 0;
+            _mimicsCaught = 0;
+            _humansServed = 0;
+            _perfectDrinksServed = 0;
+            _shiftWon = false;
+            _endReason = string.Empty;
+
+            _note22Pinned = false;
+            _note00Pinned = false;
+            _pinnedNotes.Clear();
+            _pinnedNotes.Add(
+                "18:00 SHIFT BRIEFING (DATE: 12 / 2026)\n" +
+                "• Valid ID Format: CR-[4 Digits]-[First Letter of Surname]\n" +
+                "• Expiry must be 12/2026 or later (months 01–12)\n" +
+                "• Age must match (2026 - Birth Year) & Valid District\n" +
+                "• Official Seal: CROSSROADS OFFICIAL\n" +
+                "• Listed Accessory must match the patron standing in front of you!");
+
+            ClearActivePatron();
+            CloseAllOverlays();
+            _currentDialogueSpeaker = string.Empty;
+            _currentDialogueText = "Shift started (18:00). Wait for the door bell...";
+            _nextPatronTimer = 1.5f;
+
+            if (espressoStation != null) espressoStation.ResetStation();
+            if (dripStation != null) dripStation.ResetStation();
+            if (idClipboard != null) idClipboard.SetCardVisible(false);
+
+            if (playerController != null)
+            {
+                playerController.ResetPlayerState(_playerInitialPos, _playerInitialRot);
+                if (atmosphere != null)
+                {
+                    atmosphere.SetTitleCameraActive(false, playerController.PlayerCamera);
+                }
+            }
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.SetPausedDuck(false);
+                AudioManager.Instance.PlayManagementNote();
+            }
+
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            SetState(GameState.Playing);
+            ShowFeedback("NIGHT SHIFT STARTED — Reach 06:00 with 250+ Coins!", CafePalette.AccentAmber, 4.0f);
+        }
+
+        public void RestartShift()
+        {
+            Time.timeScale = 1f;
+            Scene active = SceneManager.GetActiveScene();
+            if (!string.IsNullOrEmpty(active.path))
+            {
+                SceneManager.LoadScene(active.buildIndex >= 0 ? active.name : active.path);
+            }
+            else
+            {
+                StartShift();
+            }
+        }
+
+        public void TogglePause()
+        {
+            if (_state == GameState.Playing)
+            {
+                if (IsOverlayOpen)
+                {
+                    CloseAllOverlays();
+                    return;
+                }
+
+                Time.timeScale = 0f;
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.StopAllBrewingLoops();
+                    AudioManager.Instance.SetPausedDuck(true);
+                    AudioManager.Instance.PlayButtonClick();
+                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                SetState(GameState.Paused);
+            }
+            else if (_state == GameState.Paused)
+            {
+                ResumeShift();
+            }
+        }
+
+        public void ResumeShift()
+        {
+            if (_state != GameState.Paused) return;
+            Time.timeScale = 1f;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.SetPausedDuck(false);
+                AudioManager.Instance.PlayButtonClick();
+            }
+
+            bool unlock = IsOverlayOpen || (playerController != null && playerController.IsStationFocused);
+            Cursor.lockState = unlock ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = unlock;
+            SetState(GameState.Playing);
+        }
+
+        private void Update()
+        {
+            if (_state == GameState.Title)
+            {
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
+                {
+                    StartShift();
+                }
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (_state == GameState.Playing || _state == GameState.Paused)
+                {
+                    TogglePause();
+                    return;
+                }
+            }
+
+            if (_state != GameState.Playing) return;
+
+            if (_feedbackBannerTimer > 0f) _feedbackBannerTimer -= Time.deltaTime;
+            if (_glitchFlashTimer > 0f) _glitchFlashTimer -= Time.deltaTime * 1.4f;
+
+            // Advance shift clock (18:00 -> 06:00)
+            _elapsedShiftSeconds += Time.deltaTime;
+            CheckStoryBeatNotes();
+
+            if (_elapsedShiftSeconds >= ShiftDurationSeconds)
+            {
+                EvaluateShiftEndAtSixAM();
+                return;
+            }
+
+            // Spawn next patron when counter is free
+            if (_activePatron == null)
+            {
+                _nextPatronTimer -= Time.deltaTime;
+                if (_nextPatronTimer <= 0f)
+                {
+                    SpawnNextPatron();
+                }
+            }
+        }
+
+        private void CheckStoryBeatNotes()
+        {
+            float p = NormalizedShiftProgress;
+            if (!_note22Pinned && p >= (4f / 12f))
+            {
+                _note22Pinned = true;
+                _pinnedNotes.Add(
+                    "22:00 MANAGEMENT NOTE\n" +
+                    "• Neon sign started buzzing outside. Watch out for forged Bureau seals and missing accessories!");
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayManagementNote();
+                ShowFeedback("NEW MANAGEMENT NOTE PINNED (22:00)", CafePalette.AccentAmber, 3.5f);
+            }
+            if (!_note00Pinned && p >= 0.5f)
+            {
+                _note00Pinned = true;
+                _pinnedNotes.Add(
+                    "00:00 MIDNIGHT ADVISORY\n" +
+                    "• Crossroads rift activity peaking! Mimic frequency rises after midnight. Double-check surname checksums!");
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayManagementNote();
+                ShowFeedback("00:00 MIDNIGHT — Rift drone detected. Stay sharp!", CafePalette.NeonCoral, 4.0f);
+            }
+        }
+
+        private void SpawnNextPatron()
+        {
+            float mimicChance = Mathf.Lerp(0.36f, 0.52f, NormalizedShiftProgress);
+            ActivePatronEncounter enc = IDCardGenerator.GenerateEncounter(dialoguePool, mimicChance, _lastArchetypeIndex, out _lastArchetypeIndex);
+
+            var go = new GameObject($"Patron_{enc.Archetype.FullName}");
+            var patron = go.AddComponent<PatronController>();
+            Vector3 doorPos = patronDoorSpawn != null ? patronDoorSpawn.position : new Vector3(-2.2f, 0f, 3.8f);
+            Vector3 counterPos = patronCounterSpot != null ? patronCounterSpot.position : new Vector3(0f, 0f, 1.35f);
+
+            float patienceSec = Mathf.Lerp(BasePatronPatienceSeconds, BasePatronPatienceSeconds * 0.82f, NormalizedShiftProgress);
+            patron.Initialize(enc, doorPos, counterPos, patienceSec);
+
+            _activePatron = patron;
+            _impatientLineShown = false;
+            _currentDialogueSpeaker = "DOOR BELL";
+            _currentDialogueText = "*Ding!* A patron steps in from the rain...";
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDoorBell();
+            }
+        }
+
+        public void OnPatronReachedCounter(PatronController patron)
+        {
+            if (patron != _activePatron) return;
+            if (idClipboard != null) idClipboard.SetCardVisible(true);
+
+            _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
+            _currentDialogueText = $"\"{patron.Encounter.GreetingLine}\"";
+        }
+
+        public void NotifyPatronImpatient(PatronController patron)
+        {
+            if (patron != _activePatron || _impatientLineShown) return;
+            _impatientLineShown = true;
+            _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
+            _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ImpatientLines, "Is my drink almost ready?")}\"";
+            ShowFeedback("PATRON LOSING PATIENCE (<25%)!", CafePalette.WarningOrange, 2.8f);
+        }
+
+        public void OnPatronPatienceExpired(PatronController patron)
+        {
+            if (patron != _activePatron) return;
+            CloseAllOverlays();
+            if (idClipboard != null) idClipboard.SetCardVisible(false);
+
+            _reputation = Mathf.Max(0, _reputation - 1);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayRepLoss();
+
+            _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
+            _currentDialogueText = "\"Forget it—I'm freezing out here and can't wait all night!\"";
+            ShowFeedback("PATRON WALKED OUT! (-1 Reputation)", CafePalette.AlertCrimson, 3.5f);
+
+            patron.TriggerLeaveNormal();
+            _nextPatronTimer = 1.8f;
+
+            if (_reputation <= 0)
+            {
+                EndShift(false, "Reputation dropped to 0 — Management terminated your shift.");
+            }
+        }
+
+        public void OnPatronExitedDoor(PatronController patron)
+        {
+            if (_activePatron == patron)
+            {
+                _activePatron = null;
+            }
+        }
+
+        public void HandleSpaceAction(HybridFPSController player)
+        {
+            if (_state != GameState.Playing || !HasWaitingPatron) return;
+
+            if (player == null || !player.HeldCup.IsValid)
+            {
+                ShowFeedback($"Order Accepted: Brew {BrewedCup.GetDisplayName(CurrentPatronOrder)} & Check ID!", CafePalette.AccentAmber, 2.4f);
+                return;
+            }
+
+            BrewedCup served = player.TakeHeldCup();
+            CloseAllOverlays();
+            if (idClipboard != null) idClipboard.SetCardVisible(false);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayCupSlide();
+
+            ActivePatronEncounter enc = _activePatron.Encounter;
+
+            if (enc.IsMimic)
+            {
+                // Served a Mimic -> Breach!
+                _mimicsBreached++;
+                _glitchFlashTimer = 1.0f;
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayMimicAttack();
+
+                _currentDialogueSpeaker = "MIMIC BREACH";
+                _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.MimicBreachedLines, "THANK YOU FOR SERVING US, BARISTA.")}\"";
+                ShowFeedback($"MIMIC SERVED! BREACH {_mimicsBreached}/{MaxMimicBreaches} ({enc.AnomalyExplanation})", CafePalette.AlertCrimson, 4.5f);
+
+                _activePatron.TriggerMimicExposedRetreat();
+                _nextPatronTimer = 2.0f;
+
+                if (_mimicsBreached >= MaxMimicBreaches)
+                {
+                    EndShift(false, $"3 Mimics were served! The Crossroads café has been breached.");
+                }
+                return;
+            }
+
+            // Human served
+            if (served.Type != enc.OrderedDrink)
+            {
+                _reputation = Mathf.Max(0, _reputation - 1);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayRepLoss();
+
+                _currentDialogueSpeaker = enc.Archetype.FullName;
+                _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ServedBadOrWrongLines, "This isn't what I ordered!")}\"";
+                ShowFeedback($"WRONG DRINK! Wanted {BrewedCup.GetDisplayName(enc.OrderedDrink)} (-1 Reputation)", CafePalette.AlertCrimson, 3.6f);
+            }
+            else if (served.Quality == DrinkQuality.Bad)
+            {
+                int halfPay = BrewedCup.GetBasePrice(served.Type) / 2;
+                _coins += halfPay;
+                _humansServed++;
+                _reputation = Mathf.Max(0, _reputation - 1);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayRepLoss();
+
+                _currentDialogueSpeaker = enc.Archetype.FullName;
+                _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ServedBadOrWrongLines, "Ugh, burnt shot... here's half price.")}\"";
+                ShowFeedback($"BURNT / OVERFLOWED CUP! +{halfPay} Coins, -1 Reputation", CafePalette.WarningOrange, 3.5f);
+            }
+            else
+            {
+                int basePay = BrewedCup.GetBasePrice(served.Type);
+                int tip = BrewedCup.GetTipAmount(served.Quality);
+                int total = basePay + tip;
+                _coins += total;
+                _humansServed++;
+                bool perfect = served.Quality == DrinkQuality.Perfect;
+                if (perfect) _perfectDrinksServed++;
+
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayCoinsAndTip(perfect);
+
+                _currentDialogueSpeaker = enc.Archetype.FullName;
+                _currentDialogueText = perfect
+                    ? $"\"{DialoguePoolSO.Pick(dialoguePool.ServedPerfectLines, "Incredible coffee! Keep the tip.")}\""
+                    : $"\"{DialoguePoolSO.Pick(dialoguePool.ServedGoodLines, "Thanks, warm and solid.")}\"";
+
+                string qualityTag = perfect ? "PERFECT BREW" : "GOOD BREW";
+                ShowFeedback($"{qualityTag}! +{basePay} Coins +{tip} Tip", CafePalette.ValidMint, 3.2f);
+            }
+
+            _activePatron.TriggerLeaveNormal();
+            _nextPatronTimer = 1.6f;
+
+            if (_reputation <= 0)
+            {
+                EndShift(false, "Reputation dropped to 0 — Too many dissatisfied patrons.");
+            }
+        }
+
+        public void HandleRejectAction()
+        {
+            if (_state != GameState.Playing || !HasWaitingPatron) return;
+
+            CloseAllOverlays();
+            if (idClipboard != null) idClipboard.SetCardVisible(false);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlaySecurityAlarm();
+
+            ActivePatronEncounter enc = _activePatron.Encounter;
+
+            if (enc.IsMimic)
+            {
+                _mimicsCaught++;
+                _coins += MimicCatchBounty;
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayMimicReveal();
+
+                _currentDialogueSpeaker = "EXPOSED MIMIC";
+                _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.MimicExposedLines, "KHH—HOW DID YOU SPOT US?!")}\"";
+                ShowFeedback($"MIMIC REJECTED! +{MimicCatchBounty} Bounty ({enc.AnomalyExplanation})", CafePalette.ValidMint, 4.2f);
+
+                _activePatron.TriggerMimicExposedRetreat();
+            }
+            else
+            {
+                _reputation = Mathf.Max(0, _reputation - 1);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayRepLoss();
+
+                _currentDialogueSpeaker = enc.Archetype.FullName;
+                _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.HumanFalseRejectLines, "Hey! My ID is completely valid!")}\"";
+                ShowFeedback("FALSE ALARM! Rejected a real human (-1 Reputation)", CafePalette.AlertCrimson, 3.8f);
+
+                _activePatron.TriggerLeaveNormal();
+                if (_reputation <= 0)
+                {
+                    EndShift(false, "Reputation dropped to 0 — Falsely rejected too many human patrons.");
+                    return;
+                }
+            }
+
+            _nextPatronTimer = 1.8f;
+        }
+
+        public void OpenIdInspection()
+        {
+            if (_state != GameState.Playing || !HasWaitingPatron) return;
+            _notesOverlayOpen = false;
+            _idOverlayOpen = true;
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayIdClipboard();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        public void OpenManagementNotes()
+        {
+            if (_state != GameState.Playing) return;
+            _idOverlayOpen = false;
+            _notesOverlayOpen = true;
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayManagementNote();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        public void CloseAllOverlays()
+        {
+            bool wasOpen = IsOverlayOpen;
+            _idOverlayOpen = false;
+            _notesOverlayOpen = false;
+            if (wasOpen && _state == GameState.Playing)
+            {
+                bool focusUnlocked = playerController != null && playerController.IsStationFocused;
+                Cursor.lockState = focusUnlocked ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = focusUnlocked;
+            }
+        }
+
+        private void EvaluateShiftEndAtSixAM()
+        {
+            bool enoughCoins = _coins >= TargetCoins;
+            bool enoughRep = _reputation > 0;
+            bool safeMimics = _mimicsBreached < MaxMimicBreaches;
+
+            if (enoughCoins && enoughRep && safeMimics)
+            {
+                EndShift(true, $"06:00 Reached! Earned {_coins} Coins with {_reputation} Reputation and kept the Crossroads safe.");
+            }
+            else
+            {
+                string why = !enoughCoins
+                    ? $"06:00 Reached, but earned {_coins}/{TargetCoins} Coins (rent unpaid)."
+                    : "Shift requirements were not met.";
+                EndShift(false, why);
+            }
+        }
+
+        public void EndShift(bool won, string reason)
+        {
+            if (_state == GameState.Ended) return;
+            _shiftWon = won;
+            _endReason = reason;
+            CloseAllOverlays();
+            ClearActivePatron();
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayShiftEndJingle(won);
+            }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SetState(GameState.Ended);
+        }
+
+        // Verification hooks for Playable-Loop floor checks
+        public void AddCoinsForTest(int delta)
+        {
+            _coins = Mathf.Max(0, _coins + delta);
+        }
+
+        public string GetFormattedClockString()
+        {
+            float totalMinutes = NormalizedShiftProgress * 12f * 60f; // 720 minutes from 18:00 to 06:00
+            int hour = (18 + Mathf.FloorToInt(totalMinutes / 60f)) % 24;
+            int min = Mathf.FloorToInt(totalMinutes % 60f);
+            return $"{hour:00}:{min:00}";
+        }
+
+        private void ShowFeedback(string text, Color color, float duration)
+        {
+            _feedbackBannerText = text;
+            _feedbackBannerColor = color;
+            _feedbackBannerTimer = duration;
+        }
+
+        private void ClearActivePatron()
+        {
+            if (_activePatron != null)
+            {
+                Destroy(_activePatron.gameObject);
+                _activePatron = null;
+            }
+            if (idClipboard != null) idClipboard.SetCardVisible(false);
+        }
+
+        private void SetState(GameState next)
+        {
+            _state = next;
+            StateChanged?.Invoke(_state);
+        }
+    }
+}

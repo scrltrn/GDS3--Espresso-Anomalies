@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80ab5e2ca53ee1a419576c872570cf82, type: 3}
+  m_Name: NightShiftSoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::NightShift.Audio.SoundBankSO
+  RainOnWindow: {fileID: 0}
+  CafeRoomTone: {fileID: 0}
+  NeonSignBuzz: {fileID: 0}
+  LowNightDrone: {fileID: 0}
+  LofiBackgroundTrack: {fileID: 0}
+  DoorBell: {fileID: 0}
+  PatronFootsteps: {fileID: 0}
+  StationSwitch: {fileID: 0}
+  IdCardAndClipboard: {fileID: 0}
+  ImpatientFingerTapping: {fileID: 0}
+  CoffeeGrinder: {fileID: 0}
+  Tamp: {fileID: 0}
+  EspressoExtraction: {fileID: 0}
+  MilkSteamWand: {fileID: 0}
+  CupSlidesOnCounter: {fileID: 0}
+  CoinsAndTip: {fileID: 0}
+  SecurityAlarm: {fileID: 0}
+  MimicRevealStinger: {fileID: 0}
+  MimicAttackGlitch: {fileID: 0}
+  WrongDrinkOrRepLoss: {fileID: 0}
+  ManagementNote: {fileID: 0}
+  ButtonClick: {fileID: 0}
+  ShiftPassJingle: {fileID: 0}
+  ShiftFailJingle: {fileID: 0}
