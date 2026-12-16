@@ -46,15 +46,13 @@ namespace NightShift.Brewing
         {
             if (_cupReady)
             {
-                return player.HeldCup.IsValid
-                    ? "Hands Full (Serve or Dump Current Cup)"
-                    : $"[E / Click] Pick Up Black Midnight Drip ({_cupQuality})";
+                return player.HeldCup.IsValid ? "Hands Full" : "[E] Take Drip";
             }
             if (_isPouring)
             {
-                return $"[Release E / Click] Stop Pouring ({Mathf.RoundToInt(_fillProgress * 100f)}% — Sweet Spot 70-90%)";
+                return $"Pouring {Mathf.RoundToInt(_fillProgress * 100f)}%";
             }
-            return "[Hold E / Click] Pour Black Midnight Drip";
+            return "[Hold E] Pour Drip";
         }
 
         public void OnInteractDown(HybridFPSController player)
@@ -130,7 +128,7 @@ namespace NightShift.Brewing
         {
             if (_isPouring)
             {
-                label = _fillProgress > DripSweetMax ? "MIDNIGHT DRIP — OVERFLOWING!" : "POURING BLACK MIDNIGHT DRIP";
+                label = _fillProgress > DripSweetMax ? "DRIP — FULL!" : "DRIP";
                 progress = _fillProgress;
                 sweetMin = DripSweetMin;
                 sweetMax = DripSweetMax;

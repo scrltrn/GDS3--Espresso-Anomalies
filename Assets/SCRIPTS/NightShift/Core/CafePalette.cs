@@ -9,16 +9,16 @@ namespace NightShift.Core
     /// </summary>
     public static class CafePalette
     {
-        // Environment & Architecture
-        public static readonly Color FloorWalnut      = Hex("#4A3426");
-        public static readonly Color FloorTileDark    = Hex("#352720");
-        public static readonly Color WallCreamPlaster = Hex("#DEC8AA");
-        public static readonly Color WallWainscotOak  = Hex("#6A4832");
-        public static readonly Color CeilingTimber    = Hex("#3B2A20");
-        public static readonly Color CounterMahogany  = Hex("#734930");
-        public static readonly Color CounterTopSlate  = Hex("#2E343E");
-        public static readonly Color BaseboardTrim    = Hex("#2D1F18");
-        public static readonly Color OutsideStreet    = Hex("#161D2B");
+        // Environment & Architecture (Moody midnight horror-diner palette)
+        public static readonly Color FloorWalnut      = Hex("#231814");
+        public static readonly Color FloorTileDark    = Hex("#161213");
+        public static readonly Color WallCreamPlaster = Hex("#6B5A4C");
+        public static readonly Color WallWainscotOak  = Hex("#36241B");
+        public static readonly Color CeilingTimber    = Hex("#1A1310");
+        public static readonly Color CounterMahogany  = Hex("#472C1E");
+        public static readonly Color CounterTopSlate  = Hex("#1D2229");
+        public static readonly Color BaseboardTrim    = Hex("#140E0C");
+        public static readonly Color OutsideStreet    = Hex("#090D16");
 
         // Props & Coffee Machines
         public static readonly Color MachineCrimson   = Hex("#A63A32");
@@ -34,16 +34,16 @@ namespace NightShift.Core
         public static readonly Color NotePaperWarm    = Hex("#F2E5C6");
         public static readonly Color ClipboardWood    = Hex("#875B3B");
 
-        // Lighting, Sky & Shadows (Never pure black)
-        public static readonly Color ShadowMidnight   = Hex("#1E2638");
-        public static readonly Color SkyTopNight      = Hex("#0B111E");
-        public static readonly Color SkyHorizonRain   = Hex("#1A263B");
-        public static readonly Color SkyGroundBounce  = Hex("#171215");
-        public static readonly Color WarmLampLight    = Hex("#FFDCA8");
-        public static readonly Color RainMoonLight    = Hex("#7E9EC9");
-        public static readonly Color NeonCoral        = Hex("#FF4F79");
-        public static readonly Color NeonCyan         = Hex("#3CD6E6");
-        public static readonly Color RainStreak       = Hex("#8FB4DC");
+        // Lighting, Sky & Shadows (Deep horror midnight contrast)
+        public static readonly Color ShadowMidnight   = Hex("#0A0E18");
+        public static readonly Color SkyTopNight      = Hex("#04060D");
+        public static readonly Color SkyHorizonRain   = Hex("#0C1321");
+        public static readonly Color SkyGroundBounce  = Hex("#0A080A");
+        public static readonly Color WarmLampLight    = Hex("#FFBC6E");
+        public static readonly Color RainMoonLight    = Hex("#5B7CA8");
+        public static readonly Color NeonCoral        = Hex("#FF2E5B");
+        public static readonly Color NeonCyan         = Hex("#29C6DB");
+        public static readonly Color RainStreak       = Hex("#7FA4CC");
 
         // UI & Feedback Accents
         public static readonly Color UiPanelDark      = Hex("#1B1514");

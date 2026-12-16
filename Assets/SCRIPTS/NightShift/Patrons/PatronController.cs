@@ -21,7 +21,10 @@ namespace NightShift.Patrons
     {
         private ActivePatronEncounter _encounter;
         private Vector3 _doorPosition;
+        private Vector3 _thresholdPosition;
         private Vector3 _counterPosition;
+        private bool _passedEntryThreshold;
+        private bool _passedExitThreshold;
         private PatronStage _stage = PatronStage.Entering;
 
         private float _patience = 1f;
@@ -43,18 +46,21 @@ namespace NightShift.Patrons
         public float PatienceNormalized => _patience;
         public bool IsWaitingAtCounter => _stage == PatronStage.WaitingAtCounter;
 
-        public void Initialize(ActivePatronEncounter encounter, Vector3 doorPos, Vector3 counterPos, float patienceDurationSec)
+        public void Initialize(ActivePatronEncounter encounter, Vector3 doorPos, Vector3 counterPos, float patienceDurationSec, GameObject bodyPrefab = null)
         {
             _encounter = encounter;
             _doorPosition = doorPos;
+            _thresholdPosition = new Vector3(doorPos.x, 0f, 3.75f);
             _counterPosition = counterPos;
+            _passedEntryThreshold = false;
+            _passedExitThreshold = false;
             _maxPatienceSeconds = Mathf.Max(20f, patienceDurationSec);
             _patience = 1f;
             _stage = PatronStage.Entering;
 
             transform.position = _doorPosition;
-            LookToward(_counterPosition);
-            BuildStylizedVisual(encounter);
+            LookToward(_thresholdPosition, instant: true);
+            BuildStylizedVisual(encounter, bodyPrefab);
         }
 
         private void Update()
@@ -83,8 +89,9 @@ namespace NightShift.Patrons
 
         private void UpdateEntering()
         {
-            transform.position = Vector3.MoveTowards(transform.position, _counterPosition, _walkSpeed * Time.deltaTime);
-            LookToward(_counterPosition);
+            Vector3 target = _passedEntryThreshold ? _counterPosition : _thresholdPosition;
+            transform.position = Vector3.MoveTowards(transform.position, target, _walkSpeed * Time.deltaTime);
+            LookToward(target);
 
             // Walk bob & footsteps (#7)
             if (_bodyRoot != null)
@@ -97,6 +104,15 @@ namespace NightShift.Patrons
             {
                 _stepTimer = 0.38f;
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep();
+            }
+
+            if (!_passedEntryThreshold)
+            {
+                if (Vector3.Distance(transform.position, _thresholdPosition) <= 0.06f)
+                {
+                    _passedEntryThreshold = true;
+                }
+                return;
             }
 
             if (Vector3.Distance(transform.position, _counterPosition) <= 0.03f)
@@ -166,14 +182,24 @@ namespace NightShift.Patrons
 
         private void UpdateLeaving()
         {
-            transform.position = Vector3.MoveTowards(transform.position, _doorPosition, _walkSpeed * Time.deltaTime);
-            LookToward(_doorPosition);
+            Vector3 target = _passedExitThreshold ? _doorPosition : _thresholdPosition;
+            transform.position = Vector3.MoveTowards(transform.position, target, _walkSpeed * Time.deltaTime);
+            LookToward(target);
 
             _stepTimer -= Time.deltaTime;
             if (_stepTimer <= 0f)
             {
                 _stepTimer = 0.34f;
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep();
+            }
+
+            if (!_passedExitThreshold)
+            {
+                if (Vector3.Distance(transform.position, _thresholdPosition) <= 0.08f)
+                {
+                    _passedExitThreshold = true;
+                }
+                return;
             }
 
             if (Vector3.Distance(transform.position, _doorPosition) <= 0.08f)
@@ -242,70 +268,121 @@ namespace NightShift.Patrons
             }
         }
 
-        private void BuildStylizedVisual(ActivePatronEncounter enc)
+        private void BuildStylizedVisual(ActivePatronEncounter enc, GameObject bodyPrefab)
         {
             _bodyRoot = new GameObject("BodyRoot").transform;
             _bodyRoot.SetParent(transform, false);
 
             PatronArchetype a = enc.Archetype;
 
-            // Torso & Coat (tapered two-tone silhouette)
-            MakePart("TorsoLower", PrimitiveType.Cylinder, _bodyRoot,
-                new Vector3(0f, 0.72f, 0f), new Vector3(0.38f, 0.38f, 0.25f), Quaternion.identity, a.OutfitPrimary);
-            MakePart("TorsoChest", PrimitiveType.Sphere, _bodyRoot,
-                new Vector3(0f, 1.12f, 0f), new Vector3(0.46f, 0.42f, 0.30f), Quaternion.identity, a.OutfitPrimary);
-            MakePart("ShirtLapel", PrimitiveType.Cube, _bodyRoot,
-                new Vector3(0f, 1.16f, 0.135f), new Vector3(0.15f, 0.26f, 0.06f), Quaternion.Euler(6f, 0f, 0f), a.OutfitSecondary);
+            if (bodyPrefab != null)
+            {
+                GameObject meshInst = Instantiate(bodyPrefab, _bodyRoot);
+                meshInst.name = "BlenderPatronMesh";
+                meshInst.transform.localPosition = Vector3.zero;
+                // Preserve Blender FBX Z-up->Y-up root rotation and face +Z
+                meshInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * bodyPrefab.transform.localRotation;
+                meshInst.transform.localScale = Vector3.one;
 
-            // Connected shoulders & natural hanging arms
-            MakePart("LeftShoulder", PrimitiveType.Sphere, _bodyRoot,
-                new Vector3(-0.22f, 1.22f, 0f), new Vector3(0.14f, 0.14f, 0.14f), Quaternion.identity, a.OutfitPrimary);
-            MakePart("RightShoulder", PrimitiveType.Sphere, _bodyRoot,
-                new Vector3(0.22f, 1.22f, 0f), new Vector3(0.14f, 0.14f, 0.14f), Quaternion.identity, a.OutfitPrimary);
-            MakePart("LeftArm", PrimitiveType.Capsule, _bodyRoot,
-                new Vector3(-0.245f, 0.98f, 0.02f), new Vector3(0.11f, 0.24f, 0.11f), Quaternion.Euler(6f, 0f, -7f), a.OutfitPrimary);
-            MakePart("RightArm", PrimitiveType.Capsule, _bodyRoot,
-                new Vector3(0.245f, 0.98f, 0.02f), new Vector3(0.11f, 0.24f, 0.11f), Quaternion.Euler(6f, 0f, 7f), a.OutfitPrimary);
-            MakePart("LeftHand", PrimitiveType.Sphere, _bodyRoot,
-                new Vector3(-0.265f, 0.75f, 0.05f), new Vector3(0.085f, 0.085f, 0.085f), Quaternion.identity, a.SkinColor);
-            MakePart("RightHand", PrimitiveType.Sphere, _bodyRoot,
-                new Vector3(0.265f, 0.75f, 0.05f), new Vector3(0.085f, 0.085f, 0.085f), Quaternion.identity, a.SkinColor);
+                foreach (var col in meshInst.GetComponentsInChildren<Collider>()) Destroy(col);
+                foreach (var mr in meshInst.GetComponentsInChildren<MeshRenderer>())
+                {
+                    Material[] mats = mr.sharedMaterials;
+                    Material[] mapped = new Material[mats.Length];
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        string n = mats[i] != null ? mats[i].name : "";
+                        if (n.Contains("Skin")) mapped[i] = CafePalette.GetToonMaterial(a.SkinColor);
+                        else if (n.Contains("OutfitPrimary")) mapped[i] = CafePalette.GetToonMaterial(a.OutfitPrimary);
+                        else if (n.Contains("OutfitSecondary")) mapped[i] = CafePalette.GetToonMaterial(a.OutfitSecondary);
+                        else mapped[i] = CafePalette.GetToonMaterial(CafePalette.MachineDarkMetal);
+                    }
+                    mr.sharedMaterials = mapped;
+                    _allRenderers.Add(mr);
+                }
 
-            // Legs
-            MakePart("LeftLeg", PrimitiveType.Capsule, _bodyRoot,
-                new Vector3(-0.11f, 0.24f, 0f), new Vector3(0.13f, 0.24f, 0.13f), Quaternion.Euler(0f, 0f, 2f), CafePalette.MachineDarkMetal);
-            MakePart("RightLeg", PrimitiveType.Capsule, _bodyRoot,
-                new Vector3(0.11f, 0.24f, 0f), new Vector3(0.13f, 0.24f, 0.13f), Quaternion.Euler(0f, 0f, -2f), CafePalette.MachineDarkMetal);
+                _headRoot = new GameObject("HeadRoot").transform;
+                _headRoot.SetParent(_bodyRoot, false);
+                _headRoot.localPosition = new Vector3(0f, 1.54f, 0f);
+            }
+            else
+            {
+                // Fallback primitive torso & head if FBX prefab missing
+                MakePart("TorsoLower", PrimitiveType.Cylinder, _bodyRoot,
+                    new Vector3(0f, 0.72f, 0f), new Vector3(0.38f, 0.38f, 0.25f), Quaternion.identity, a.OutfitPrimary);
+                MakePart("TorsoChest", PrimitiveType.Sphere, _bodyRoot,
+                    new Vector3(0f, 1.12f, 0f), new Vector3(0.46f, 0.42f, 0.30f), Quaternion.identity, a.OutfitPrimary);
+                MakePart("ShirtLapel", PrimitiveType.Cube, _bodyRoot,
+                    new Vector3(0f, 1.16f, 0.135f), new Vector3(0.15f, 0.26f, 0.06f), Quaternion.Euler(6f, 0f, 0f), a.OutfitSecondary);
+                MakePart("Neck", PrimitiveType.Cylinder, _bodyRoot,
+                    new Vector3(0f, 1.36f, 0f), new Vector3(0.13f, 0.08f, 0.13f), Quaternion.identity, a.SkinColor);
 
-            // Neck & Head
-            MakePart("Neck", PrimitiveType.Cylinder, _bodyRoot,
-                new Vector3(0f, 1.36f, 0f), new Vector3(0.13f, 0.08f, 0.13f), Quaternion.identity, a.SkinColor);
+                _headRoot = new GameObject("HeadRoot").transform;
+                _headRoot.SetParent(_bodyRoot, false);
+                _headRoot.localPosition = new Vector3(0f, 1.54f, 0f);
 
-            _headRoot = new GameObject("HeadRoot").transform;
-            _headRoot.SetParent(_bodyRoot, false);
-            _headRoot.localPosition = new Vector3(0f, 1.54f, 0f);
+                MakePart("Head", PrimitiveType.Sphere, _headRoot,
+                    Vector3.zero, new Vector3(0.32f, 0.35f, 0.31f), Quaternion.identity, a.SkinColor);
+                MakePart("Nose", PrimitiveType.Cube, _headRoot,
+                    new Vector3(0f, -0.01f, 0.155f), new Vector3(0.038f, 0.052f, 0.045f), Quaternion.Euler(10f, 0f, 0f), a.SkinColor);
+            }
 
-            MakePart("Head", PrimitiveType.Sphere, _headRoot,
-                Vector3.zero, new Vector3(0.32f, 0.35f, 0.31f), Quaternion.identity, a.SkinColor);
-            MakePart("Nose", PrimitiveType.Cube, _headRoot,
-                new Vector3(0f, -0.01f, 0.155f), new Vector3(0.038f, 0.052f, 0.045f), Quaternion.Euler(10f, 0f, 0f), a.SkinColor);
-
-            // Eyes
+            // Eyes (always dynamic for blinking)
             _leftEye = MakePart("LeftEye", PrimitiveType.Sphere, _headRoot,
-                new Vector3(-0.07f, 0.03f, 0.142f), new Vector3(0.045f, 0.052f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
+                new Vector3(-0.062f, 0.03f, 0.145f), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
             _rightEye = MakePart("RightEye", PrimitiveType.Sphere, _headRoot,
-                new Vector3(0.07f, 0.03f, 0.142f), new Vector3(0.045f, 0.052f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
+                new Vector3(0.062f, 0.03f, 0.145f), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
 
-            // Hair crown & silhouette
-            MakePart("HairCrown", PrimitiveType.Sphere, _headRoot,
-                new Vector3(0f, 0.08f, -0.02f), new Vector3(0.34f, 0.25f, 0.33f), Quaternion.Euler(-8f, 0f, 0f), a.HairColor);
-            MakePart("HairBack", PrimitiveType.Sphere, _headRoot,
-                new Vector3(0f, 0.02f, -0.14f), new Vector3(0.22f, 0.20f, 0.14f), Quaternion.identity, a.HairColor);
+            // Hair style silhouettes
+            switch (a.HairStyle)
+            {
+                case PatronHairStyle.ShortCrop:
+                    MakePart("HairCrown", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.08f, -0.02f), new Vector3(0.33f, 0.22f, 0.32f), Quaternion.Euler(-6f, 0f, 0f), a.HairColor);
+                    break;
+                case PatronHairStyle.BobCut:
+                    MakePart("HairCrown", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.08f, -0.02f), new Vector3(0.36f, 0.26f, 0.35f), Quaternion.Euler(-8f, 0f, 0f), a.HairColor);
+                    MakePart("HairSideL", PrimitiveType.Capsule, _headRoot,
+                        new Vector3(-0.15f, -0.02f, -0.02f), new Vector3(0.11f, 0.16f, 0.14f), Quaternion.identity, a.HairColor);
+                    MakePart("HairSideR", PrimitiveType.Capsule, _headRoot,
+                        new Vector3(0.15f, -0.02f, -0.02f), new Vector3(0.11f, 0.16f, 0.14f), Quaternion.identity, a.HairColor);
+                    MakePart("HairBack", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, -0.01f, -0.14f), new Vector3(0.28f, 0.25f, 0.14f), Quaternion.identity, a.HairColor);
+                    break;
+                case PatronHairStyle.TopBun:
+                    MakePart("HairCrown", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.08f, -0.02f), new Vector3(0.33f, 0.23f, 0.32f), Quaternion.Euler(-8f, 0f, 0f), a.HairColor);
+                    MakePart("HairTopBun", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.23f, -0.07f), new Vector3(0.15f, 0.14f, 0.15f), Quaternion.identity, a.HairColor);
+                    break;
+                case PatronHairStyle.CurlyCrown:
+                    MakePart("HairCurlyTop", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.11f, -0.02f), new Vector3(0.40f, 0.30f, 0.38f), Quaternion.identity, a.HairColor);
+                    MakePart("HairCurlyL", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(-0.15f, 0.05f, -0.02f), new Vector3(0.17f, 0.17f, 0.17f), Quaternion.identity, a.HairColor);
+                    MakePart("HairCurlyR", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0.15f, 0.05f, -0.02f), new Vector3(0.17f, 0.17f, 0.17f), Quaternion.identity, a.HairColor);
+                    break;
+                case PatronHairStyle.SidePart:
+                    MakePart("HairCrown", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0.02f, 0.09f, -0.01f), new Vector3(0.35f, 0.25f, 0.34f), Quaternion.Euler(-8f, 0f, -6f), a.HairColor);
+                    MakePart("HairSweep", PrimitiveType.Cube, _headRoot,
+                        new Vector3(-0.04f, 0.14f, 0.08f), new Vector3(0.24f, 0.08f, 0.14f), Quaternion.Euler(10f, 0f, -10f), a.HairColor);
+                    break;
+                case PatronHairStyle.Bald:
+                    MakePart("HairFringeBack", PrimitiveType.Cylinder, _headRoot,
+                        new Vector3(0f, 0.01f, -0.04f), new Vector3(0.32f, 0.04f, 0.28f), Quaternion.identity, a.HairColor);
+                    break;
+            }
 
             // Accessories (Actual3DAccessory — mimics with AppearanceMismatch visibly differ from ID!)
-            bool hasGlasses = enc.Actual3DAccessory == PatronAccessory.Glasses || enc.Actual3DAccessory == PatronAccessory.GlassesAndScarf;
-            bool hasScarf   = enc.Actual3DAccessory == PatronAccessory.AmberScarf || enc.Actual3DAccessory == PatronAccessory.GlassesAndScarf;
-            bool hasBeanie  = enc.Actual3DAccessory == PatronAccessory.CobaltBeanie;
+            bool hasGlasses    = enc.Actual3DAccessory == PatronAccessory.Glasses || enc.Actual3DAccessory == PatronAccessory.GlassesAndScarf;
+            bool hasScarf      = enc.Actual3DAccessory == PatronAccessory.AmberScarf || enc.Actual3DAccessory == PatronAccessory.GlassesAndScarf;
+            bool hasBeanie     = enc.Actual3DAccessory == PatronAccessory.CobaltBeanie;
+            bool hasFlatCap    = enc.Actual3DAccessory == PatronAccessory.FlatCap;
+            bool hasHeadphones = enc.Actual3DAccessory == PatronAccessory.Headphones;
+            bool hasEarrings   = enc.Actual3DAccessory == PatronAccessory.GoldEarrings;
 
             if (hasGlasses)
             {
@@ -331,6 +408,32 @@ namespace NightShift.Patrons
                     new Vector3(0f, 0.13f, -0.01f), new Vector3(0.36f, 0.24f, 0.35f), Quaternion.Euler(-10f, 0f, 0f), CafePalette.CobaltAccent);
                 MakePart("BeaniePom", PrimitiveType.Sphere, _headRoot,
                     new Vector3(0f, 0.26f, -0.04f), new Vector3(0.09f, 0.09f, 0.09f), Quaternion.identity, CafePalette.CeramicCream);
+            }
+
+            if (hasFlatCap)
+            {
+                MakePart("FlatCapCrown", PrimitiveType.Cylinder, _headRoot,
+                    new Vector3(0f, 0.14f, 0f), new Vector3(0.35f, 0.05f, 0.36f), Quaternion.Euler(6f, 0f, 0f), CafePalette.OutfitTweed);
+                MakePart("FlatCapBrim", PrimitiveType.Cube, _headRoot,
+                    new Vector3(0f, 0.105f, 0.17f), new Vector3(0.24f, 0.025f, 0.13f), Quaternion.Euler(8f, 0f, 0f), CafePalette.BaseboardTrim);
+            }
+
+            if (hasHeadphones)
+            {
+                MakePart("HeadphoneBand", PrimitiveType.Cylinder, _headRoot,
+                    new Vector3(0f, 0.15f, 0f), new Vector3(0.38f, 0.03f, 0.06f), Quaternion.identity, CafePalette.MachineDarkMetal);
+                MakePart("HeadphoneCupL", PrimitiveType.Cylinder, _headRoot,
+                    new Vector3(-0.18f, 0.02f, 0f), new Vector3(0.11f, 0.045f, 0.11f), Quaternion.Euler(0f, 0f, 90f), CafePalette.NeonCoral);
+                MakePart("HeadphoneCupR", PrimitiveType.Cylinder, _headRoot,
+                    new Vector3(0.18f, 0.02f, 0f), new Vector3(0.11f, 0.045f, 0.11f), Quaternion.Euler(0f, 0f, 90f), CafePalette.NeonCoral);
+            }
+
+            if (hasEarrings)
+            {
+                MakePart("EarringL", PrimitiveType.Sphere, _headRoot,
+                    new Vector3(-0.165f, -0.04f, 0.01f), new Vector3(0.042f, 0.055f, 0.042f), Quaternion.identity, CafePalette.MachineBrass);
+                MakePart("EarringR", PrimitiveType.Sphere, _headRoot,
+                    new Vector3(0.165f, -0.04f, 0.01f), new Vector3(0.042f, 0.055f, 0.042f), Quaternion.identity, CafePalette.MachineBrass);
             }
         }
 

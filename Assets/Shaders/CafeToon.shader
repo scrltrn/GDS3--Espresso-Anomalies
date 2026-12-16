@@ -2,14 +2,15 @@ Shader "NightShift/CafeToon"
 {
     Properties
     {
-        [MainColor] _BaseColor("Base Color", Color) = (0.85, 0.76, 0.65, 1)
-        _ShadowColor("Shadow Tint", Color) = (0.18, 0.22, 0.32, 1)
-        _RimColor("Rim Color", Color) = (0.96, 0.72, 0.35, 0.25)
+        [MainColor] _BaseColor("Base Color", Color) = (0.55, 0.48, 0.42, 1)
+        _ShadowColor("Shadow Tint", Color) = (0.05, 0.07, 0.12, 1)
+        _RimColor("Rim Color", Color) = (0.95, 0.55, 0.35, 0.22)
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 0)
-        _BandMid("Mid Band Threshold", Range(0.0, 1.0)) = 0.48
-        _BandLow("Low Band Threshold", Range(0.0, 1.0)) = 0.15
-        _BandSmooth("Band Edge Smoothness", Range(0.005, 0.15)) = 0.035
-        _RimPower("Rim Power", Range(1.0, 8.0)) = 3.5
+        _BandMid("Mid Band Threshold", Range(0.0, 1.0)) = 0.55
+        _BandLow("Low Band Threshold", Range(0.0, 1.0)) = 0.20
+        _BandSmooth("Band Edge Smoothness", Range(0.005, 0.15)) = 0.05
+        _RimPower("Rim Power", Range(1.0, 8.0)) = 3.2
+        _GrainStrength("Surface Grain", Range(0.0, 0.15)) = 0.022
     }
 
     SubShader
@@ -31,6 +32,7 @@ Shader "NightShift/CafeToon"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
 
@@ -60,7 +62,15 @@ Shader "NightShift/CafeToon"
                 half  _BandLow;
                 half  _BandSmooth;
                 half  _RimPower;
+                half  _GrainStrength;
             CBUFFER_END
+
+            half Hash31(float3 p)
+            {
+                p = frac(p * 0.1031);
+                p += dot(p, p.yzx + 33.33);
+                return frac((p.x + p.y) * p.z);
+            }
 
             Varyings vert(Attributes IN)
             {
@@ -80,38 +90,48 @@ Shader "NightShift/CafeToon"
                 float3 N = normalize(IN.normalWS);
                 float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
 
+                // Subtle world-space surface grit so walls/wood feel worn instead of flat plastic
+                half grit = (Hash31(floor(IN.positionWS * 120.0)) - 0.5h) * _GrainStrength;
+                half3 albedo = saturate(_BaseColor.rgb + grit);
+
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
 
-                half ndotl = dot(N, mainLight.direction) * 0.5h + 0.5h;
-                half litTerm = ndotl * lerp(0.35h, 1.0h, mainLight.shadowAttenuation);
+                half ndotl = saturate(dot(N, mainLight.direction));
+                half litTerm = ndotl * lerp(0.18h, 1.0h, mainLight.shadowAttenuation);
 
                 half band1 = smoothstep(_BandLow - _BandSmooth, _BandLow + _BandSmooth, litTerm);
                 half band2 = smoothstep(_BandMid - _BandSmooth, _BandMid + _BandSmooth, litTerm);
-                half toonRamp = band1 * 0.55h + band2 * 0.45h;
+                half toonRamp = band1 * 0.45h + band2 * 0.55h;
 
-                half3 shadowTint = lerp(_ShadowColor.rgb, _BaseColor.rgb * _ShadowColor.rgb * 1.45h, 0.55h);
-                half3 litColor = lerp(shadowTint, _BaseColor.rgb, toonRamp) * lerp(half3(0.85h, 0.85h, 0.92h), mainLight.color, 0.55h);
+                half3 deepShadow = lerp(_ShadowColor.rgb, albedo * _ShadowColor.rgb * 1.15h, 0.5h);
+                half3 litColor = lerp(deepShadow, albedo * mainLight.color, toonRamp * 0.65h);
 
-                // Additional point/spot lights (warm cafe lamps & flickering neon)
-                #ifdef _ADDITIONAL_LIGHTS
+                // Dramatic additional Spot & Point light pools (URP Forward & Forward+/Cluster compatible!)
+                #if defined(_ADDITIONAL_LIGHTS)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.positionWS;
+                inputData.normalWS = N;
+                inputData.viewDirectionWS = V;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+
                 uint pixelLightCount = GetAdditionalLightsCount();
-                for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
-                {
+                LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light addLight = GetAdditionalLight(lightIndex, IN.positionWS);
+                    half atten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                     half addNdotL = saturate(dot(N, addLight.direction));
-                    half addBand = smoothstep(0.08h, 0.35h, addNdotL * addLight.distanceAttenuation);
-                    litColor += _BaseColor.rgb * addLight.color * (addBand * addLight.distanceAttenuation * 0.75h);
-                }
+                    half addBand = smoothstep(0.05h, 0.45h, addNdotL);
+                    litColor += albedo * addLight.color * (addBand * atten * 0.62h);
+                LIGHT_LOOP_END
                 #endif
 
-                // Ambient gradient bounce
-                half3 ambient = SampleSH(N) * _BaseColor.rgb * 0.35h;
+                // Low moody ambient so dark corners stay genuinely eerie
+                half3 ambient = SampleSH(N) * albedo * 0.16h;
                 litColor += ambient;
 
-                // Subtle rim highlight
+                // Subtle edge rim highlight
                 half rim = pow(1.0h - saturate(dot(N, V)), _RimPower);
-                half rimBand = smoothstep(0.45h, 0.55h, rim) * toonRamp;
+                half rimBand = smoothstep(0.45h, 0.60h, rim);
                 litColor += _RimColor.rgb * (rimBand * _RimColor.a);
 
                 litColor += _EmissionColor.rgb;
@@ -199,7 +219,8 @@ Shader "NightShift/CafeToon"
             Varyings DepthOnlyVertex(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.position.xyz);
+                output.positionCS = TransformObjectToWorld(input.position.xyz).xyzz;
+                output.positionCS = TransformWorldToHClip(input.position.xyz);
                 return output;
             }
 

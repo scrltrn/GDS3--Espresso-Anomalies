@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NightShift.Brewing;
 using NightShift.Core;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace NightShift.Patrons
                 BirthYear = 1994,
                 ValidDistrict = "East Harbor",
                 OutfitLabel = "Sage Coat",
+                HairStyle = PatronHairStyle.BobCut,
                 ExpectedAccessory = PatronAccessory.Glasses,
                 SkinColor = CafePalette.SkinWarmLight,
                 OutfitPrimary = CafePalette.OutfitSage,
@@ -35,6 +37,7 @@ namespace NightShift.Patrons
                 BirthYear = 1983,
                 ValidDistrict = "Old Spire",
                 OutfitLabel = "Slate Trench",
+                HairStyle = PatronHairStyle.ShortCrop,
                 ExpectedAccessory = PatronAccessory.AmberScarf,
                 SkinColor = CafePalette.SkinDeepWarm,
                 OutfitPrimary = CafePalette.OutfitTrench,
@@ -48,6 +51,7 @@ namespace NightShift.Patrons
                 BirthYear = 2003,
                 ValidDistrict = "Neon Ward",
                 OutfitLabel = "Rust Hoodie",
+                HairStyle = PatronHairStyle.SidePart,
                 ExpectedAccessory = PatronAccessory.CobaltBeanie,
                 SkinColor = CafePalette.SkinPale,
                 OutfitPrimary = CafePalette.OutfitTerracotta,
@@ -61,10 +65,67 @@ namespace NightShift.Patrons
                 BirthYear = 1966,
                 ValidDistrict = "Archive Hill",
                 OutfitLabel = "Tweed Vest",
+                HairStyle = PatronHairStyle.Bald,
                 ExpectedAccessory = PatronAccessory.GlassesAndScarf,
                 SkinColor = CafePalette.SkinOlive,
                 OutfitPrimary = CafePalette.OutfitTweed,
                 OutfitSecondary = CafePalette.CeramicCream,
+                HairColor = CafePalette.HairSilver
+            },
+            new PatronArchetype
+            {
+                FullName = "Nadia Koval",
+                Surname = "Koval",
+                BirthYear = 1991,
+                ValidDistrict = "Clockwork Row",
+                OutfitLabel = "Crimson Jacket",
+                HairStyle = PatronHairStyle.TopBun,
+                ExpectedAccessory = PatronAccessory.GoldEarrings,
+                SkinColor = CafePalette.SkinPale,
+                OutfitPrimary = CafePalette.MachineCrimson,
+                OutfitSecondary = CafePalette.MachineBrass,
+                HairColor = CafePalette.HairEspresso
+            },
+            new PatronArchetype
+            {
+                FullName = "Julian Mercer",
+                Surname = "Mercer",
+                BirthYear = 1988,
+                ValidDistrict = "West Canal",
+                OutfitLabel = "Brass Pea Coat",
+                HairStyle = PatronHairStyle.SidePart,
+                ExpectedAccessory = PatronAccessory.FlatCap,
+                SkinColor = CafePalette.SkinWarmLight,
+                OutfitPrimary = CafePalette.CounterMahogany,
+                OutfitSecondary = CafePalette.AccentAmber,
+                HairColor = CafePalette.HairAuburn
+            },
+            new PatronArchetype
+            {
+                FullName = "Zara Okafor",
+                Surname = "Okafor",
+                BirthYear = 1999,
+                ValidDistrict = "Signal Park",
+                OutfitLabel = "Cobalt Parka",
+                HairStyle = PatronHairStyle.CurlyCrown,
+                ExpectedAccessory = PatronAccessory.Headphones,
+                SkinColor = CafePalette.SkinDeepWarm,
+                OutfitPrimary = CafePalette.CobaltAccent,
+                OutfitSecondary = CafePalette.CeramicCream,
+                HairColor = CafePalette.HairEspresso
+            },
+            new PatronArchetype
+            {
+                FullName = "Viktor Lindqvist",
+                Surname = "Lindqvist",
+                BirthYear = 1974,
+                ValidDistrict = "North Station",
+                OutfitLabel = "Charcoal Suit",
+                HairStyle = PatronHairStyle.ShortCrop,
+                ExpectedAccessory = PatronAccessory.Glasses,
+                SkinColor = CafePalette.SkinOlive,
+                OutfitPrimary = CafePalette.MachineDarkMetal,
+                OutfitSecondary = CafePalette.MachineSteel,
                 HairColor = CafePalette.HairSilver
             }
         };
@@ -92,11 +153,19 @@ namespace NightShift.Patrons
                 case PatronAccessory.AmberScarf: return "Amber Scarf";
                 case PatronAccessory.CobaltBeanie: return "Cobalt Beanie";
                 case PatronAccessory.GlassesAndScarf: return "Glasses + Scarf";
+                case PatronAccessory.FlatCap: return "Flat Cap";
+                case PatronAccessory.Headphones: return "Studio Headphones";
+                case PatronAccessory.GoldEarrings: return "Gold Earrings";
                 default: return "No Accessory";
             }
         }
 
-        public static ActivePatronEncounter GenerateEncounter(DialoguePoolSO dialoguePool, float mimicProbability, int lastArchetypeIndex, out int chosenArchetypeIndex)
+        public static ActivePatronEncounter GenerateEncounter(
+            DialoguePoolSO dialoguePool,
+            float mimicProbability,
+            int lastArchetypeIndex,
+            ICollection<string> visitedHumanNames,
+            out int chosenArchetypeIndex)
         {
             chosenArchetypeIndex = Random.Range(0, Archetypes.Length);
             if (Archetypes.Length > 1 && chosenArchetypeIndex == lastArchetypeIndex)
@@ -105,7 +174,23 @@ namespace NightShift.Patrons
             }
 
             PatronArchetype arch = Archetypes[chosenArchetypeIndex];
-            bool isMimic = Random.value < mimicProbability;
+            bool alreadyVisited = visitedHumanNames != null && visitedHumanNames.Contains(arch.FullName);
+
+            // If this human already visited tonight, a 2nd appearance is ALWAYS a Mimic!
+            bool isMimic = alreadyVisited || (Random.value < mimicProbability);
+
+            // If rolled human, prefer an unseen archetype if any remain
+            if (!isMimic && visitedHumanNames != null)
+            {
+                for (int k = 0; k < Archetypes.Length; k++)
+                {
+                    if (!visitedHumanNames.Contains(Archetypes[k].FullName))
+                    {
+                        break;
+                    }
+                }
+            }
+
             DrinkType drink = (DrinkType)Random.Range(1, 4);
 
             int digits = Random.Range(1000, 9999);
@@ -134,7 +219,15 @@ namespace NightShift.Patrons
 
             if (isMimic)
             {
-                anomaly = (AnomalyType)Random.Range(1, 6);
+                if (alreadyVisited)
+                {
+                    anomaly = AnomalyType.DuplicateVisitor;
+                    explanation = $"REPEAT VISITOR! {arch.FullName} already visited tonight (Humans only visit once!)";
+                }
+                else
+                {
+                    anomaly = (AnomalyType)Random.Range(1, 6);
+                }
                 switch (anomaly)
                 {
                     case AnomalyType.ExpiredOrInvalidDate:
@@ -215,6 +308,43 @@ namespace NightShift.Patrons
                 OrderedDrink = drink,
                 IdCard = card,
                 Actual3DAccessory = actual3DAcc,
+                GreetingLine = greeting
+            };
+        }
+
+        public static ActivePatronEncounter GenerateTutorialEncounter(DialoguePoolSO dialoguePool, bool isMimic)
+        {
+            PatronArchetype arch = isMimic ? Archetypes[1] : Archetypes[0]; // Marcus Thorne (Mimic) or Elena Vance (Human)
+            DrinkType drink = isMimic ? DrinkType.Cappuccino : DrinkType.Espresso;
+            int validAge = CurrentShiftYear - arch.BirthYear;
+
+            var card = new GeneratedIdCard
+            {
+                FullName = arch.FullName,
+                IdNumber = isMimic ? "CR-4410-T" : "CR-4821-V",
+                BirthYear = arch.BirthYear,
+                ListedAge = validAge,
+                ExpiryText = isMimic ? "04/2023" : "08/2029",
+                District = arch.ValidDistrict,
+                SealText = isMimic ? "CROSSROADS BURAEU" : OfficialSealText,
+                ListedFeature = $"{AccessoryToLabel(arch.ExpectedAccessory)} / {arch.OutfitLabel}",
+                PortraitTone = arch.SkinColor,
+                OutfitTone = arch.OutfitPrimary
+            };
+
+            string greeting = isMimic
+                ? "I need a Cappuccino. Quickly. Don't look too closely at the card."
+                : "Evening! One Espresso, please. Here's my Crossroads ID on the clipboard.";
+
+            return new ActivePatronEncounter
+            {
+                Archetype = arch,
+                IsMimic = isMimic,
+                Anomaly = isMimic ? AnomalyType.ExpiredOrInvalidDate : AnomalyType.None,
+                AnomalyExplanation = isMimic ? "Expired ID (04/2023) & Forged Seal ('CROSSROADS BURAEU')" : "Valid Human Transit ID",
+                OrderedDrink = drink,
+                IdCard = card,
+                Actual3DAccessory = arch.ExpectedAccessory,
                 GreetingLine = greeting
             };
         }

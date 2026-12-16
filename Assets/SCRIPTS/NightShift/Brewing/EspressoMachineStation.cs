@@ -24,32 +24,6 @@ namespace NightShift.Brewing
         MilkSteamWand = 2
     }
 
-    public class EspressoMachinePart : MonoBehaviour, IInteractable
-    {
-        public EspressoMachineStation Station;
-        public EspressoPartType PartType;
-
-        public string GetPromptText(HybridFPSController player)
-        {
-            return Station != null ? Station.GetPartPrompt(PartType, player) : string.Empty;
-        }
-
-        public void OnInteractDown(HybridFPSController player)
-        {
-            if (Station != null) Station.OnPartDown(PartType, player);
-        }
-
-        public void OnInteractHold(HybridFPSController player, float deltaTime)
-        {
-            if (Station != null) Station.OnPartHold(PartType, player, deltaTime);
-        }
-
-        public void OnInteractUp(HybridFPSController player)
-        {
-            if (Station != null) Station.OnPartUp(PartType, player);
-        }
-    }
-
     public class EspressoMachineStation : MonoBehaviour
     {
         public const float ShotSweetMin = 0.62f;
@@ -171,39 +145,39 @@ namespace NightShift.Brewing
             {
                 case EspressoPartType.GrinderAndTamper:
                     if (_state == EspressoMachineState.Empty || _state == EspressoMachineState.Grinding)
-                        return $"[Hold E / Click] Grind Beans ({Mathf.RoundToInt(_grindProgress * 100f)}%)";
+                        return $"[Hold E] Grind {Mathf.RoundToInt(_grindProgress * 100f)}%";
                     if (_state == EspressoMachineState.GroundNeedTamp)
-                        return "[E / Click] Tamp Grounds";
-                    return "Grinder Ready (Finish current cup first)";
+                        return "[E] Tamp";
+                    return "Grinder Ready";
 
                 case EspressoPartType.BrewGroupAndCup:
                     if (_state == EspressoMachineState.Empty || _state == EspressoMachineState.Grinding)
-                        return "Step 1: Grind Beans on Left First";
+                        return "Grind Beans First";
                     if (_state == EspressoMachineState.GroundNeedTamp)
-                        return "Step 2: Tamp Grounds First";
+                        return "Tamp First";
                     if (_state == EspressoMachineState.TampedReadyToBrew)
-                        return "[E / Click] Start Espresso Extraction";
+                        return "[E] Start Shot";
                     if (_state == EspressoMachineState.Extracting)
-                        return $"[E / Click] STOP SHOT ({Mathf.RoundToInt(_shotProgress * 100f)}% — Sweet Spot 62-88%)";
+                        return $"[E] Stop Shot ({Mathf.RoundToInt(_shotProgress * 100f)}%)";
                     if (_state == EspressoMachineState.EspressoReady)
                         return player.HeldCup.IsValid
-                            ? "Hands Full (Serve or Dump Current Cup)"
-                            : $"[E / Click] Pick Up Espresso ({_finalQuality}) — or Steam Milk for Cappuccino";
+                            ? "Hands Full"
+                            : "[E] Take Espresso";
                     if (_state == EspressoMachineState.CappuccinoReady)
                         return player.HeldCup.IsValid
-                            ? "Hands Full (Serve or Dump Current Cup)"
-                            : $"[E / Click] Pick Up Cappuccino ({_finalQuality})";
-                    return "Espresso Group";
+                            ? "Hands Full"
+                            : "[E] Take Cappuccino";
+                    return "Brew Group";
 
                 case EspressoPartType.MilkSteamWand:
                     if (_state == EspressoMachineState.EspressoReady || _state == EspressoMachineState.SteamingMilk)
                     {
                         int tempC = Mathf.RoundToInt(Mathf.Lerp(20f, 95f, _steamProgress));
-                        return $"[Hold E / Click] Steam Milk for Cappuccino ({tempC}°C — Sweet Spot 64-83°C)";
+                        return $"[Hold E] Steam {tempC}°C";
                     }
                     if (_state == EspressoMachineState.CappuccinoReady)
-                        return "Milk Steamed! Pick Up Cappuccino from Tray";
-                    return "Steam Wand (Extract Espresso Shot First)";
+                        return "Take Cup from Tray";
+                    return "Pull Shot First";
             }
             return string.Empty;
         }
@@ -347,7 +321,7 @@ namespace NightShift.Brewing
         {
             if (_state == EspressoMachineState.Grinding)
             {
-                label = "GRINDING BEANS";
+                label = "GRIND";
                 progress = _grindProgress;
                 sweetMin = 0.98f;
                 sweetMax = 1.0f;
@@ -355,8 +329,7 @@ namespace NightShift.Brewing
             }
             if (_state == EspressoMachineState.Extracting)
             {
-                string stage = _shotProgress < 0.22f ? "PUMPING..." : (_shotProgress <= ShotSweetMax ? "SMOOTH POUR" : "SPUTTERING! STOP!");
-                label = $"ESPRESSO SHOT — {stage}";
+                label = _shotProgress > ShotSweetMax ? "SHOT — BURNING!" : "SHOT";
                 progress = _shotProgress;
                 sweetMin = ShotSweetMin;
                 sweetMax = ShotSweetMax;
@@ -365,7 +338,7 @@ namespace NightShift.Brewing
             if (_state == EspressoMachineState.SteamingMilk)
             {
                 int tempC = Mathf.RoundToInt(Mathf.Lerp(20f, 95f, _steamProgress));
-                label = $"STEAMING MILK — {tempC}°C";
+                label = $"STEAM {tempC}°C";
                 progress = _steamProgress;
                 sweetMin = SteamSweetMin;
                 sweetMax = SteamSweetMax;

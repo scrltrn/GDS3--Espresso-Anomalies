@@ -28,11 +28,12 @@ Material:
     - _BandLow: 0.15
     - _BandMid: 0.48
     - _BandSmooth: 0.035
+    - _GrainStrength: 0.045
     - _RimPower: 3.5
     m_Colors:
     - _BaseColor: {r: 0.9529412, g: 0.90588236, b: 0.827451, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 0.9490196, g: 0.6666667, b: 0.23529412, a: 0.18}
-    - _ShadowColor: {r: 0.11764706, g: 0.14901961, b: 0.21960784, a: 1}
+    - _ShadowColor: {r: 0.039215688, g: 0.05490196, b: 0.09411765, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

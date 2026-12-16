@@ -17,6 +17,19 @@ namespace NightShift.Core
         Ended = 3
     }
 
+    public enum TutorialStep
+    {
+        Inactive = 0,
+        InspectId = 1,
+        BrewGrind = 2,
+        BrewTamp = 3,
+        BrewShot = 4,
+        ServeHuman = 5,
+        InspectMimicId = 6,
+        RejectMimic = 7,
+        Completed = 8
+    }
+
     public class NightShiftGameManager : MonoBehaviour
     {
         public static NightShiftGameManager Instance { get; private set; }
@@ -39,6 +52,7 @@ namespace NightShift.Core
         [SerializeField] private Transform patronCounterSpot;
         [SerializeField] private Transform baristaLookTarget;
         [SerializeField] private DialoguePoolSO dialoguePool;
+        [SerializeField] private GameObject patronBodyPrefab;
 
         private GameState _state = GameState.Title;
         private float _elapsedShiftSeconds;
@@ -71,6 +85,11 @@ namespace NightShift.Core
         private Vector3 _playerInitialPos;
         private Quaternion _playerInitialRot;
         private readonly List<string> _pinnedNotes = new List<string>();
+        private readonly List<string> _visitedHumansTonight = new List<string>();
+        private readonly HashSet<string> _visitedHumanSet = new HashSet<string>();
+        private bool _isTutorialMode;
+        private TutorialStep _tutorialStep = TutorialStep.Inactive;
+        private int _tutorialPatronIndex;
 
         public event Action<GameState> StateChanged;
 
@@ -93,6 +112,8 @@ namespace NightShift.Core
         public bool IsIdOverlayOpen => _idOverlayOpen;
         public bool IsNotesOverlayOpen => _notesOverlayOpen;
         public bool IsOverlayOpen => _idOverlayOpen || _notesOverlayOpen;
+        public bool IsTutorialMode => _isTutorialMode;
+        public TutorialStep CurrentTutorialStep => _tutorialStep;
 
         public string CurrentDialogueSpeaker => _currentDialogueSpeaker;
         public string CurrentDialogueText => _currentDialogueText;
@@ -100,6 +121,8 @@ namespace NightShift.Core
         public Color FeedbackBannerColor => _feedbackBannerColor;
         public float GlitchFlashAlpha => Mathf.Clamp01(_glitchFlashTimer);
         public IReadOnlyList<string> PinnedNotes => _pinnedNotes;
+        public IReadOnlyList<string> VisitedHumansTonight => _visitedHumansTonight;
+        public bool HasVisitedHumanTonight(string fullName) => !string.IsNullOrEmpty(fullName) && _visitedHumanSet.Contains(fullName);
         public HybridFPSController Player => playerController;
         public EspressoMachineStation EspressoStation => espressoStation;
         public MidnightDripStation DripStation => dripStation;
@@ -113,7 +136,8 @@ namespace NightShift.Core
             Transform doorSpawn,
             Transform counterSpot,
             Transform lookTarget,
-            DialoguePoolSO pool)
+            DialoguePoolSO pool,
+            GameObject patronMeshPrefab = null)
         {
             playerController = player;
             atmosphere = atmo;
@@ -124,6 +148,7 @@ namespace NightShift.Core
             patronCounterSpot = counterSpot;
             baristaLookTarget = lookTarget;
             dialoguePool = pool;
+            patronBodyPrefab = patronMeshPrefab;
         }
 
         private void Awake()
@@ -178,9 +203,28 @@ namespace NightShift.Core
             SetState(GameState.Title);
         }
 
+        public void StartTutorial()
+        {
+            StartShiftInternal(tutorialMode: true);
+        }
+
+        public void SkipTutorial()
+        {
+            StartShiftInternal(tutorialMode: false);
+        }
+
         public void StartShift()
         {
+            StartShiftInternal(tutorialMode: false);
+        }
+
+        private void StartShiftInternal(bool tutorialMode)
+        {
             Time.timeScale = 1f;
+            _isTutorialMode = tutorialMode;
+            _tutorialStep = tutorialMode ? TutorialStep.InspectId : TutorialStep.Inactive;
+            _tutorialPatronIndex = 0;
+
             _elapsedShiftSeconds = 0f;
             _coins = 0;
             _reputation = StartingReputation;
@@ -193,6 +237,8 @@ namespace NightShift.Core
 
             _note22Pinned = false;
             _note00Pinned = false;
+            _visitedHumansTonight.Clear();
+            _visitedHumanSet.Clear();
             _pinnedNotes.Clear();
             _pinnedNotes.Add(
                 "18:00 SHIFT BRIEFING (DATE: 12 / 2026)\n" +
@@ -200,13 +246,16 @@ namespace NightShift.Core
                 "• Expiry must be 12/2026 or later (months 01–12)\n" +
                 "• Age must match (2026 - Birth Year) & Valid District\n" +
                 "• Official Seal: CROSSROADS OFFICIAL\n" +
-                "• Listed Accessory must match the patron standing in front of you!");
+                "• Listed Accessory must match the patron standing in front of you!\n" +
+                "• NO REPEAT VISITORS: Each human visits ONCE per night. A 2nd visit is a Mimic!");
 
             ClearActivePatron();
             CloseAllOverlays();
             _currentDialogueSpeaker = string.Empty;
-            _currentDialogueText = "Shift started (18:00). Wait for the door bell...";
-            _nextPatronTimer = 1.5f;
+            _currentDialogueText = tutorialMode
+                ? "Tutorial started. Wait a moment for your first patron..."
+                : "Shift started (18:00). Wait for the door bell...";
+            _nextPatronTimer = tutorialMode ? 0.5f : 1.5f;
 
             if (espressoStation != null) espressoStation.ResetStation();
             if (dripStation != null) dripStation.ResetStation();
@@ -230,7 +279,21 @@ namespace NightShift.Core
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             SetState(GameState.Playing);
-            ShowFeedback("NIGHT SHIFT STARTED — Reach 06:00 with 250+ Coins!", CafePalette.AccentAmber, 4.0f);
+            ShowFeedback(
+                tutorialMode
+                    ? "TUTORIAL"
+                    : "SHIFT STARTED — 250c BY 06:00",
+                CafePalette.AccentAmber,
+                3.2f);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public void RestartShift()
@@ -315,18 +378,25 @@ namespace NightShift.Core
             if (_feedbackBannerTimer > 0f) _feedbackBannerTimer -= Time.deltaTime;
             if (_glitchFlashTimer > 0f) _glitchFlashTimer -= Time.deltaTime * 1.4f;
 
-            // Advance shift clock (18:00 -> 06:00)
-            _elapsedShiftSeconds += Time.deltaTime;
-            CheckStoryBeatNotes();
-
-            if (_elapsedShiftSeconds >= ShiftDurationSeconds)
+            if (_isTutorialMode)
             {
-                EvaluateShiftEndAtSixAM();
-                return;
+                UpdateTutorialProgression();
+            }
+            else
+            {
+                // Advance shift clock (18:00 -> 06:00)
+                _elapsedShiftSeconds += Time.deltaTime;
+                CheckStoryBeatNotes();
+
+                if (_elapsedShiftSeconds >= ShiftDurationSeconds)
+                {
+                    EvaluateShiftEndAtSixAM();
+                    return;
+                }
             }
 
             // Spawn next patron when counter is free
-            if (_activePatron == null)
+            if (_activePatron == null && (!_isTutorialMode || _tutorialStep != TutorialStep.Completed))
             {
                 _nextPatronTimer -= Time.deltaTime;
                 if (_nextPatronTimer <= 0f)
@@ -361,16 +431,28 @@ namespace NightShift.Core
 
         private void SpawnNextPatron()
         {
-            float mimicChance = Mathf.Lerp(0.36f, 0.52f, NormalizedShiftProgress);
-            ActivePatronEncounter enc = IDCardGenerator.GenerateEncounter(dialoguePool, mimicChance, _lastArchetypeIndex, out _lastArchetypeIndex);
+            ActivePatronEncounter enc;
+            if (_isTutorialMode)
+            {
+                bool spawnMimic = _tutorialPatronIndex >= 1;
+                enc = IDCardGenerator.GenerateTutorialEncounter(dialoguePool, spawnMimic);
+                _tutorialPatronIndex++;
+            }
+            else
+            {
+                float mimicChance = Mathf.Lerp(0.36f, 0.52f, NormalizedShiftProgress);
+                enc = IDCardGenerator.GenerateEncounter(dialoguePool, mimicChance, _lastArchetypeIndex, _visitedHumanSet, out _lastArchetypeIndex);
+            }
 
             var go = new GameObject($"Patron_{enc.Archetype.FullName}");
             var patron = go.AddComponent<PatronController>();
             Vector3 doorPos = patronDoorSpawn != null ? patronDoorSpawn.position : new Vector3(-2.2f, 0f, 3.8f);
             Vector3 counterPos = patronCounterSpot != null ? patronCounterSpot.position : new Vector3(0f, 0f, 1.35f);
 
-            float patienceSec = Mathf.Lerp(BasePatronPatienceSeconds, BasePatronPatienceSeconds * 0.82f, NormalizedShiftProgress);
-            patron.Initialize(enc, doorPos, counterPos, patienceSec);
+            float patienceSec = _isTutorialMode
+                ? BasePatronPatienceSeconds * 4.5f
+                : Mathf.Lerp(BasePatronPatienceSeconds, BasePatronPatienceSeconds * 0.82f, NormalizedShiftProgress);
+            patron.Initialize(enc, doorPos, counterPos, patienceSec, patronBodyPrefab);
 
             _activePatron = patron;
             _impatientLineShown = false;
@@ -398,7 +480,7 @@ namespace NightShift.Core
             _impatientLineShown = true;
             _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
             _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ImpatientLines, "Is my drink almost ready?")}\"";
-            ShowFeedback("PATRON LOSING PATIENCE (<25%)!", CafePalette.WarningOrange, 2.8f);
+            ShowFeedback("PATRON IMPATIENT", CafePalette.WarningOrange, 2.5f);
         }
 
         public void OnPatronPatienceExpired(PatronController patron)
@@ -412,7 +494,7 @@ namespace NightShift.Core
 
             _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
             _currentDialogueText = "\"Forget it—I'm freezing out here and can't wait all night!\"";
-            ShowFeedback("PATRON WALKED OUT! (-1 Reputation)", CafePalette.AlertCrimson, 3.5f);
+            ShowFeedback("WALKED OUT  -1 REP", CafePalette.AlertCrimson, 3.0f);
 
             patron.TriggerLeaveNormal();
             _nextPatronTimer = 1.8f;
@@ -437,7 +519,7 @@ namespace NightShift.Core
 
             if (player == null || !player.HeldCup.IsValid)
             {
-                ShowFeedback($"Order Accepted: Brew {BrewedCup.GetDisplayName(CurrentPatronOrder)} & Check ID!", CafePalette.AccentAmber, 2.4f);
+                ShowFeedback($"ORDER: {BrewedCup.GetDisplayName(CurrentPatronOrder).ToUpperInvariant()}", CafePalette.AccentAmber, 2.0f);
                 return;
             }
 
@@ -457,7 +539,7 @@ namespace NightShift.Core
 
                 _currentDialogueSpeaker = "MIMIC BREACH";
                 _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.MimicBreachedLines, "THANK YOU FOR SERVING US, BARISTA.")}\"";
-                ShowFeedback($"MIMIC SERVED! BREACH {_mimicsBreached}/{MaxMimicBreaches} ({enc.AnomalyExplanation})", CafePalette.AlertCrimson, 4.5f);
+                ShowFeedback($"BREACH {_mimicsBreached}/{MaxMimicBreaches}", CafePalette.AlertCrimson, 4.0f);
 
                 _activePatron.TriggerMimicExposedRetreat();
                 _nextPatronTimer = 2.0f;
@@ -477,7 +559,7 @@ namespace NightShift.Core
 
                 _currentDialogueSpeaker = enc.Archetype.FullName;
                 _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ServedBadOrWrongLines, "This isn't what I ordered!")}\"";
-                ShowFeedback($"WRONG DRINK! Wanted {BrewedCup.GetDisplayName(enc.OrderedDrink)} (-1 Reputation)", CafePalette.AlertCrimson, 3.6f);
+                ShowFeedback($"WRONG DRINK  -1 REP", CafePalette.AlertCrimson, 3.2f);
             }
             else if (served.Quality == DrinkQuality.Bad)
             {
@@ -489,7 +571,7 @@ namespace NightShift.Core
 
                 _currentDialogueSpeaker = enc.Archetype.FullName;
                 _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.ServedBadOrWrongLines, "Ugh, burnt shot... here's half price.")}\"";
-                ShowFeedback($"BURNT / OVERFLOWED CUP! +{halfPay} Coins, -1 Reputation", CafePalette.WarningOrange, 3.5f);
+                ShowFeedback($"BURNT CUP  +{halfPay}c  -1 REP", CafePalette.WarningOrange, 3.2f);
             }
             else
             {
@@ -508,12 +590,19 @@ namespace NightShift.Core
                     ? $"\"{DialoguePoolSO.Pick(dialoguePool.ServedPerfectLines, "Incredible coffee! Keep the tip.")}\""
                     : $"\"{DialoguePoolSO.Pick(dialoguePool.ServedGoodLines, "Thanks, warm and solid.")}\"";
 
-                string qualityTag = perfect ? "PERFECT BREW" : "GOOD BREW";
-                ShowFeedback($"{qualityTag}! +{basePay} Coins +{tip} Tip", CafePalette.ValidMint, 3.2f);
+                string qualityTag = perfect ? "PERFECT" : "SERVED";
+                ShowFeedback($"{qualityTag}  +{total}c", CafePalette.ValidMint, 2.8f);
             }
 
             _activePatron.TriggerLeaveNormal();
             _nextPatronTimer = 1.6f;
+
+            RecordVisitedHuman(enc.Archetype.FullName);
+
+            if (_isTutorialMode && !enc.IsMimic)
+            {
+                _tutorialStep = TutorialStep.InspectMimicId;
+            }
 
             if (_reputation <= 0)
             {
@@ -539,9 +628,13 @@ namespace NightShift.Core
 
                 _currentDialogueSpeaker = "EXPOSED MIMIC";
                 _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.MimicExposedLines, "KHH—HOW DID YOU SPOT US?!")}\"";
-                ShowFeedback($"MIMIC REJECTED! +{MimicCatchBounty} Bounty ({enc.AnomalyExplanation})", CafePalette.ValidMint, 4.2f);
+                ShowFeedback($"MIMIC CAUGHT  +{MimicCatchBounty}c", CafePalette.ValidMint, 3.5f);
 
                 _activePatron.TriggerMimicExposedRetreat();
+                if (_isTutorialMode)
+                {
+                    _tutorialStep = TutorialStep.Completed;
+                }
             }
             else
             {
@@ -550,9 +643,10 @@ namespace NightShift.Core
 
                 _currentDialogueSpeaker = enc.Archetype.FullName;
                 _currentDialogueText = $"\"{DialoguePoolSO.Pick(dialoguePool.HumanFalseRejectLines, "Hey! My ID is completely valid!")}\"";
-                ShowFeedback("FALSE ALARM! Rejected a real human (-1 Reputation)", CafePalette.AlertCrimson, 3.8f);
+                ShowFeedback("FALSE ALARM  -1 REP", CafePalette.AlertCrimson, 3.2f);
 
                 _activePatron.TriggerLeaveNormal();
+                RecordVisitedHuman(enc.Archetype.FullName);
                 if (_reputation <= 0)
                 {
                     EndShift(false, "Reputation dropped to 0 — Falsely rejected too many human patrons.");
@@ -571,6 +665,18 @@ namespace NightShift.Core
             if (AudioManager.Instance != null) AudioManager.Instance.PlayIdClipboard();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+
+            if (_isTutorialMode)
+            {
+                if (_tutorialStep == TutorialStep.InspectId)
+                {
+                    _tutorialStep = TutorialStep.BrewGrind;
+                }
+                else if (_tutorialStep == TutorialStep.InspectMimicId)
+                {
+                    _tutorialStep = TutorialStep.RejectMimic;
+                }
+            }
         }
 
         public void OpenManagementNotes()
@@ -652,6 +758,83 @@ namespace NightShift.Core
             _feedbackBannerText = text;
             _feedbackBannerColor = color;
             _feedbackBannerTimer = duration;
+        }
+
+        private void UpdateTutorialProgression()
+        {
+            if (!_isTutorialMode) return;
+
+            if (_tutorialStep == TutorialStep.BrewGrind && espressoStation != null &&
+                espressoStation.State >= EspressoMachineState.GroundNeedTamp)
+            {
+                _tutorialStep = TutorialStep.BrewTamp;
+            }
+            else if (_tutorialStep == TutorialStep.BrewTamp && espressoStation != null &&
+                     espressoStation.State >= EspressoMachineState.TampedReadyToBrew)
+            {
+                _tutorialStep = TutorialStep.BrewShot;
+            }
+            else if (_tutorialStep == TutorialStep.BrewShot && playerController != null &&
+                     playerController.HeldCup.IsValid)
+            {
+                _tutorialStep = TutorialStep.ServeHuman;
+            }
+        }
+
+        public bool GetTutorialBannerInfo(out string title, out string body)
+        {
+            if (!_isTutorialMode || _tutorialStep == TutorialStep.Inactive)
+            {
+                title = string.Empty;
+                body = string.Empty;
+                return false;
+            }
+
+            switch (_tutorialStep)
+            {
+                case TutorialStep.InspectId:
+                    title = "1/6  CHECK ID";
+                    body = "Click the ID Clipboard [E].";
+                    break;
+                case TutorialStep.BrewGrind:
+                    title = "2/6  GRIND";
+                    body = "Close ID [RMB]. Hold [E] on Grinder.";
+                    break;
+                case TutorialStep.BrewTamp:
+                    title = "3/6  TAMP";
+                    body = "Click Grinder [E] to tamp.";
+                    break;
+                case TutorialStep.BrewShot:
+                    title = "4/6  PULL SHOT";
+                    body = "Click Brew [E], stop in green, take cup.";
+                    break;
+                case TutorialStep.ServeHuman:
+                    title = "5/6  SERVE";
+                    body = "Press [Space] or click Serving Mat.";
+                    break;
+                case TutorialStep.InspectMimicId:
+                    title = "6/6  CHECK NEXT ID";
+                    body = "Open ID Clipboard [E] and spot the fake.";
+                    break;
+                case TutorialStep.RejectMimic:
+                    title = "6/6  SOUND ALARM";
+                    body = "Fake ID! Press [R] or click Red Alarm.";
+                    break;
+                default:
+                    title = "READY";
+                    body = "Tutorial done. Start your real shift.";
+                    break;
+            }
+            return true;
+        }
+
+        private void RecordVisitedHuman(string fullName)
+        {
+            if (string.IsNullOrEmpty(fullName)) return;
+            if (_visitedHumanSet.Add(fullName))
+            {
+                _visitedHumansTonight.Add(fullName);
+            }
         }
 
         private void ClearActivePatron()

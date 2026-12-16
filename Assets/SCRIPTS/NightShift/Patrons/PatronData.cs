@@ -3,13 +3,26 @@ using UnityEngine;
 
 namespace NightShift.Patrons
 {
+    public enum PatronHairStyle
+    {
+        ShortCrop = 0,
+        BobCut = 1,
+        TopBun = 2,
+        CurlyCrown = 3,
+        SidePart = 4,
+        Bald = 5
+    }
+
     public enum PatronAccessory
     {
         None = 0,
         Glasses = 1,
         AmberScarf = 2,
         CobaltBeanie = 3,
-        GlassesAndScarf = 4
+        GlassesAndScarf = 4,
+        FlatCap = 5,
+        Headphones = 6,
+        GoldEarrings = 7
     }
 
     public enum AnomalyType
@@ -19,7 +32,8 @@ namespace NightShift.Patrons
         CorruptedIdFormat = 2,
         ForgedOfficialSeal = 3,
         AgeOrDistrictContradiction = 4,
-        AppearanceMismatch = 5
+        AppearanceMismatch = 5,
+        DuplicateVisitor = 6
     }
 
     [System.Serializable]
@@ -30,6 +44,7 @@ namespace NightShift.Patrons
         public int BirthYear;
         public string ValidDistrict;
         public string OutfitLabel;
+        public PatronHairStyle HairStyle;
         public PatronAccessory ExpectedAccessory;
         public Color SkinColor;
         public Color OutfitPrimary;

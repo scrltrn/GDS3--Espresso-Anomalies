@@ -25,6 +25,16 @@ namespace NightShift.UI
         [Header("Title Elements")]
         [SerializeField] private TMP_Text titlePromptText;
         [SerializeField] private Button startShiftButton;
+        [SerializeField] private Button startTutorialButton;
+        [SerializeField] private Button quitGameButton;
+
+        [Header("Tutorial Guide Panel")]
+        [SerializeField] private GameObject tutorialPanelRoot;
+        [SerializeField] private TMP_Text tutorialTitleText;
+        [SerializeField] private TMP_Text tutorialBodyText;
+        [SerializeField] private Button tutorialActionButton;
+        [SerializeField] private TMP_Text tutorialActionLabel;
+        [SerializeField] private Image centerReticleImage;
 
         [Header("Top Bar HUD")]
         [SerializeField] private TMP_Text clockText;
@@ -142,6 +152,26 @@ namespace NightShift.UI
             endTitleButton = eTitle;
         }
 
+        public void BindTutorialAndReticle(
+            Button tutorialBtn,
+            GameObject tutRoot,
+            TMP_Text tutTitle,
+            TMP_Text tutBody,
+            Button tutActionBtn,
+            TMP_Text tutActionLbl,
+            Image reticle,
+            Button quitBtn = null)
+        {
+            startTutorialButton = tutorialBtn;
+            tutorialPanelRoot = tutRoot;
+            tutorialTitleText = tutTitle;
+            tutorialBodyText = tutBody;
+            tutorialActionButton = tutActionBtn;
+            tutorialActionLabel = tutActionLbl;
+            centerReticleImage = reticle;
+            quitGameButton = quitBtn;
+        }
+
         private void Start()
         {
             WireButtons();
@@ -164,6 +194,12 @@ namespace NightShift.UI
         {
             if (startShiftButton != null)
                 startShiftButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.StartShift(); });
+            if (startTutorialButton != null)
+                startTutorialButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.StartTutorial(); });
+            if (quitGameButton != null)
+                quitGameButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.QuitGame(); });
+            if (tutorialActionButton != null)
+                tutorialActionButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.SkipTutorial(); });
 
             if (idServeButton != null)
                 idServeButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.HandleSpaceAction(NightShiftGameManager.Instance.Player); });
@@ -254,50 +290,74 @@ namespace NightShift.UI
             UpdatePatronAndPrompt(gm);
             UpdateBrewingGauge(gm);
             UpdateOverlays(gm);
+            UpdateTutorialPanel(gm);
+        }
+
+        private void UpdateTutorialPanel(NightShiftGameManager gm)
+        {
+            if (tutorialPanelRoot == null) return;
+            bool active = gm.GetTutorialBannerInfo(out string title, out string body);
+            if (tutorialPanelRoot.activeSelf != active)
+            {
+                tutorialPanelRoot.SetActive(active);
+            }
+            if (!active) return;
+
+            if (tutorialTitleText != null) tutorialTitleText.text = title;
+            if (tutorialBodyText != null) tutorialBodyText.text = body;
+            if (tutorialActionLabel != null)
+            {
+                tutorialActionLabel.text = gm.CurrentTutorialStep == TutorialStep.Completed
+                    ? "START SHIFT"
+                    : "SKIP";
+            }
         }
 
         private void UpdateTopStatus(NightShiftGameManager gm)
         {
             if (clockText != null)
             {
-                clockText.text = $"TIME  {gm.GetFormattedClockString()} / 06:00";
-                clockText.color = gm.NormalizedShiftProgress >= 0.5f ? CafePalette.NeonCoral : CafePalette.AccentAmber;
+                clockText.text = gm.IsTutorialMode
+                    ? "TUTORIAL"
+                    : gm.GetFormattedClockString();
+                clockText.color = gm.IsTutorialMode
+                    ? CafePalette.ValidMint
+                    : (gm.NormalizedShiftProgress >= 0.5f ? CafePalette.NeonCoral : CafePalette.AccentAmber);
             }
 
             if (coinsText != null)
             {
-                coinsText.text = $"COINS  {gm.Coins} / {gm.TargetCoins}";
+                coinsText.text = $"{gm.Coins} / {gm.TargetCoins}c";
                 coinsText.color = gm.Coins >= gm.TargetCoins ? CafePalette.ValidMint : CafePalette.UiTextCream;
             }
 
             if (reputationText != null)
             {
                 int rep = Mathf.Clamp(gm.Reputation, 0, gm.StartingReputation);
-                string pips = new string('|', rep) + new string('.', Mathf.Max(0, gm.StartingReputation - rep));
-                reputationText.text = $"REP  {rep}/{gm.StartingReputation} [{pips}]";
-                reputationText.color = rep <= 1 ? CafePalette.AlertCrimson : CafePalette.AccentAmber;
+                reputationText.text = $"REP {rep}/{gm.StartingReputation}";
+                reputationText.color = rep <= 1 ? CafePalette.AlertCrimson : CafePalette.UiTextMuted;
             }
 
             if (mimicBreachText != null)
             {
-                mimicBreachText.text = $"BREACHES  {gm.MimicsBreached} / {gm.MaxMimicBreaches}";
+                mimicBreachText.text = $"BREACH {gm.MimicsBreached}/{gm.MaxMimicBreaches}";
                 mimicBreachText.color = gm.MimicsBreached > 0 ? CafePalette.AlertCrimson : CafePalette.UiTextMuted;
             }
 
             if (heldCupText != null && gm.Player != null)
             {
                 BrewedCup cup = gm.Player.HeldCup;
+                GameObject pillObj = heldCupText.transform.parent != null ? heldCupText.transform.parent.gameObject : null;
+                if (pillObj != null && pillObj.activeSelf != cup.IsValid)
+                {
+                    pillObj.SetActive(cup.IsValid);
+                }
                 if (cup.IsValid)
                 {
-                    heldCupText.text = $"IN HAND: {BrewedCup.GetDisplayName(cup.Type).ToUpperInvariant()} [{cup.Quality}]";
+                    heldCupText.text = $"{BrewedCup.GetDisplayName(cup.Type).ToUpperInvariant()} [{cup.Quality}]";
                     heldCupText.color = cup.Quality == DrinkQuality.Perfect
                         ? CafePalette.ValidMint
                         : (cup.Quality == DrinkQuality.Good ? CafePalette.AccentAmber : CafePalette.WarningOrange);
-                }
-                else
-                {
-                    heldCupText.text = "IN HAND: EMPTY";
-                    heldCupText.color = CafePalette.UiTextMuted;
                 }
             }
         }
@@ -311,7 +371,7 @@ namespace NightShift.UI
             if (dialogueSpeakerText != null)
             {
                 string orderInfo = gm.HasWaitingPatron
-                    ? $"  •  ORDER: {BrewedCup.GetDisplayName(gm.CurrentPatronOrder).ToUpperInvariant()}"
+                    ? $"  •  {BrewedCup.GetDisplayName(gm.CurrentPatronOrder).ToUpperInvariant()}"
                     : string.Empty;
                 dialogueSpeakerText.text = $"{gm.CurrentDialogueSpeaker}{orderInfo}";
             }
@@ -331,23 +391,34 @@ namespace NightShift.UI
 
             if (promptText != null && gm.Player != null)
             {
-                string hover = gm.Player.HoveredInteractable != null
+                bool hasHover = gm.Player.HoveredInteractable != null;
+                GameObject pillObj = promptText.transform.parent != null ? promptText.transform.parent.gameObject : null;
+                if (pillObj != null && pillObj.activeSelf != hasHover)
+                {
+                    pillObj.SetActive(hasHover);
+                }
+                promptText.text = hasHover
                     ? gm.Player.HoveredInteractable.GetPromptText(gm.Player)
                     : string.Empty;
-                promptText.text = hover;
+
+                if (centerReticleImage != null)
+                {
+                    centerReticleImage.color = hasHover ? CafePalette.ValidMint : CafePalette.AccentAmber;
+                    centerReticleImage.rectTransform.localScale = hasHover ? Vector3.one * 1.45f : Vector3.one;
+                }
             }
 
             if (stationModeText != null && gm.Player != null)
             {
-                if (gm.Player.IsStationFocused && gm.Player.ActiveStation != null)
+                bool focused = gm.Player.IsStationFocused && gm.Player.ActiveStation != null;
+                GameObject stripObj = stationModeText.transform.parent != null ? stationModeText.transform.parent.gameObject : null;
+                if (stripObj != null && stripObj.activeSelf != focused)
                 {
-                    stationModeText.text =
-                        $"FOCUS: {gm.Player.ActiveStation.StationName.ToUpperInvariant()}  |  [A/D] Switch Station  •  [S / Right-Click] Free Walk  •  [Space] Serve  •  [R] Reject";
+                    stripObj.SetActive(focused);
                 }
-                else
+                if (focused)
                 {
-                    stationModeText.text =
-                        "[WASD] Walk Counter  •  [1-4 / Tab] Station Focus  •  [E / Click] Use & Inspect  •  [Space] Serve  •  [R] Alarm Reject  •  [Esc] Pause";
+                    stationModeText.text = "FOCUS  •  [A/D] Switch  •  [RMB] Exit";
                 }
             }
 
@@ -429,15 +500,18 @@ namespace NightShift.UI
                     {
                         idFieldsText.text =
                             $"<b>NAME:</b>  {c.FullName}\n" +
-                            $"<b>ID NO:</b>  {c.IdNumber}\n" +
-                            $"<b>DOB / AGE:</b>  {c.BirthYear}  (Age: {c.ListedAge})\n" +
-                            $"<b>EXPIRES:</b>  {c.ExpiryText}\n" +
-                            $"<b>DISTRICT:</b>  {c.District}\n" +
-                            $"<b>FEATURE:</b>  {c.ListedFeature}";
+                            $"<b>ID:</b>    {c.IdNumber}\n" +
+                            $"<b>DOB:</b>   {c.BirthYear}  ({c.ListedAge}y)\n" +
+                            $"<b>EXP:</b>   {c.ExpiryText}\n" +
+                            $"<b>ZONE:</b>  {c.District}\n" +
+                            $"<b>LOOK:</b>  {c.ListedFeature}";
                     }
                     if (idSealStampText != null)
                     {
-                        idSealStampText.text = $"[ {c.SealText} ]";
+                        string guestbook = gm.VisitedHumansTonight.Count > 0
+                            ? string.Join(", ", gm.VisitedHumansTonight)
+                            : "None";
+                        idSealStampText.text = $"[ {c.SealText} ]\n<size=13><color=#4A3426>SEEN: {guestbook}</color></size>";
                     }
                 }
             }
@@ -457,6 +531,11 @@ namespace NightShift.UI
                         sb.AppendLine(gm.PinnedNotes[i].Replace("•", "-").Replace("→", "->"));
                         sb.AppendLine();
                     }
+                    sb.AppendLine("GUESTBOOK TONIGHT (NO REPEAT VISITORS!):");
+                    sb.AppendLine(gm.VisitedHumansTonight.Count > 0
+                        ? string.Join(", ", gm.VisitedHumansTonight)
+                        : "(No one served yet)");
+                    sb.AppendLine();
                     sb.AppendLine("BREW RECIPES:");
                     sb.AppendLine("- Espresso (25c): Hold Grind (100%) -> Click Tamp -> Start & Stop Shot in Green Zone (62-88%)");
                     sb.AppendLine("- Cappuccino (35c): Extract Espresso -> Hold Steam Wand until 64-83C Green Zone");
@@ -473,7 +552,7 @@ namespace NightShift.UI
 
             if (endTitleText != null)
             {
-                endTitleText.text = gm.ShiftWon ? "SHIFT PASSED — 06:00 SURVIVED" : "SHIFT FAILED";
+                endTitleText.text = gm.ShiftWon ? "06:00 SURVIVED" : "SHIFT FAILED";
                 endTitleText.color = gm.ShiftWon ? CafePalette.ValidMint : CafePalette.AlertCrimson;
             }
             if (endReasonText != null)
@@ -483,11 +562,10 @@ namespace NightShift.UI
             if (endStatsText != null)
             {
                 endStatsText.text =
-                    $"FINAL COINS:   {gm.Coins} / {gm.TargetCoins}\n" +
-                    $"REPUTATION LEFT:   {gm.Reputation} / {gm.StartingReputation}\n" +
-                    $"HUMANS SERVED:   {gm.HumansServed}  (Perfect Cups: {gm.PerfectDrinksServed})\n" +
-                    $"MIMICS CAUGHT:   {gm.MimicsCaught}  (+{gm.MimicsCaught * gm.MimicCatchBounty} Bounty)\n" +
-                    $"MIMIC BREACHES:   {gm.MimicsBreached} / {gm.MaxMimicBreaches}";
+                    $"COINS:  {gm.Coins} / {gm.TargetCoins}\n" +
+                    $"REP:    {gm.Reputation} / {gm.StartingReputation}\n" +
+                    $"SERVED: {gm.HumansServed}  (Perfect: {gm.PerfectDrinksServed})\n" +
+                    $"MIMICS: {gm.MimicsCaught} Caught  |  {gm.MimicsBreached}/{gm.MaxMimicBreaches} Breach";
             }
         }
     }

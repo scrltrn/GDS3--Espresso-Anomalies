@@ -3,6 +3,7 @@ using NightShift.Audio;
 using NightShift.Brewing;
 using NightShift.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace NightShift.Player
 {
@@ -13,7 +14,7 @@ namespace NightShift.Player
         [SerializeField] private Camera playerCamera;
         [SerializeField] private float moveSpeed = 3.6f;
         [SerializeField] private float mouseSensitivity = 2.0f;
-        [SerializeField] private float interactionDistance = 3.6f;
+        [SerializeField] private float interactionDistance = 7.5f;
 
         [Header("Station Focus")]
         [SerializeField] private List<StationFocusNode> stations = new List<StationFocusNode>();
@@ -33,6 +34,7 @@ namespace NightShift.Player
         private IInteractable _hoveredInteractable;
         private IInteractable _activeHoldInteractable;
         private BrewedCup _heldCup = BrewedCup.Empty;
+        private readonly List<(Collider col, IInteractable interactable)> _interactableCache = new List<(Collider, IInteractable)>();
 
         // Debug/automation input hook for automated verification drives
         [HideInInspector] public Vector2 ExternalMoveInput;
@@ -53,8 +55,26 @@ namespace NightShift.Player
             if (playerCamera != null)
             {
                 _defaultCamLocalPos = playerCamera.transform.localPosition;
+                playerCamera.nearClipPlane = 0.03f;
             }
             UpdateHeldCupVisual();
+            RefreshInteractableCache();
+        }
+
+        private void RefreshInteractableCache()
+        {
+            _interactableCache.Clear();
+            var allCols = FindObjectsByType<Collider>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < allCols.Length; i++)
+            {
+                Collider c = allCols[i];
+                if (c == null || c.transform.IsChildOf(transform)) continue;
+                IInteractable inter = c.GetComponentInParent<IInteractable>();
+                if (inter != null)
+                {
+                    _interactableCache.Add((c, inter));
+                }
+            }
         }
 
         public void ConfigureReferences(Camera cam, List<StationFocusNode> stationNodes, Transform cupRoot, MeshRenderer liquidRenderer, GameObject foamObj)
@@ -63,6 +83,7 @@ namespace NightShift.Player
             if (playerCamera != null)
             {
                 _defaultCamLocalPos = playerCamera.transform.localPosition;
+                playerCamera.nearClipPlane = 0.03f;
             }
             stations = stationNodes ?? new List<StationFocusNode>();
             handCupRoot = cupRoot;
@@ -224,7 +245,7 @@ namespace NightShift.Player
             float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
 
             transform.Rotate(0f, mouseX, 0f);
-            _pitch = Mathf.Clamp(_pitch - mouseY, -72f, 75f);
+            _pitch = Mathf.Clamp(_pitch - mouseY, -72f, 84f);
 
             if (playerCamera != null)
             {
@@ -264,21 +285,90 @@ namespace NightShift.Player
             _hoveredInteractable = null;
             if (playerCamera == null) return;
 
+            if (IsStationFocused && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                return;
+            }
+
+            if (_interactableCache.Count == 0)
+            {
+                RefreshInteractableCache();
+            }
+
             Ray ray = IsStationFocused
                 ? playerCamera.ScreenPointToRay(Input.mousePosition)
                 : new Ray(playerCamera.transform.position, playerCamera.transform.forward);
 
-            float maxDist = IsStationFocused ? 5.0f : interactionDistance;
+            float maxDist = IsStationFocused ? 8.5f : interactionDistance;
 
-            if (Physics.Raycast(ray, out RaycastHit hit, maxDist, ~0, QueryTriggerInteraction.Collide))
+            // Pass 1: Direct exact raycast against every interactable collider (immune to counter-lip blocking)
+            float bestDirectDist = maxDist;
+            IInteractable bestDirect = null;
+
+            for (int i = 0; i < _interactableCache.Count; i++)
             {
-                _hoveredInteractable = hit.collider.GetComponentInParent<IInteractable>();
+                var entry = _interactableCache[i];
+                if (entry.col == null || !entry.col.enabled || !entry.col.gameObject.activeInHierarchy) continue;
+
+                if (entry.col.bounds.Contains(ray.origin))
+                {
+                    bestDirect = entry.interactable;
+                    bestDirectDist = 0f;
+                    break;
+                }
+
+                if (entry.col.Raycast(ray, out RaycastHit hit, bestDirectDist))
+                {
+                    bestDirectDist = hit.distance;
+                    bestDirect = entry.interactable;
+                }
             }
+
+            if (bestDirect != null)
+            {
+                _hoveredInteractable = bestDirect;
+                return;
+            }
+
+            // Pass 2: Generous aim-cone assist (works seamlessly both up close and far away)
+            float bestScore = float.MaxValue;
+            IInteractable bestAssist = null;
+            const float maxConeAngleDeg = 9.5f;
+            const float maxPerpDist = 0.18f;
+
+            for (int i = 0; i < _interactableCache.Count; i++)
+            {
+                var entry = _interactableCache[i];
+                if (entry.col == null || !entry.col.enabled || !entry.col.gameObject.activeInHierarchy) continue;
+
+                Vector3 center = entry.col.bounds.center;
+                Vector3 toCenter = center - ray.origin;
+                float forwardProj = Vector3.Dot(toCenter, ray.direction);
+                if (forwardProj < 0.05f || forwardProj > maxDist) continue;
+
+                Vector3 pointOnRay = ray.origin + ray.direction * forwardProj;
+                Vector3 closestOnBounds = entry.col.bounds.ClosestPoint(pointOnRay);
+                float perpDist = Vector3.Distance(pointOnRay, closestOnBounds);
+                float angleDeg = Vector3.Angle(ray.direction, (closestOnBounds - ray.origin).normalized);
+
+                if (angleDeg <= maxConeAngleDeg || perpDist <= maxPerpDist)
+                {
+                    float score = angleDeg * 0.1f + perpDist;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestAssist = entry.interactable;
+                    }
+                }
+            }
+
+            _hoveredInteractable = bestAssist;
         }
 
         private void HandleInteractionInputs()
         {
-            bool down = Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0);
+            bool pointerOverUi = IsStationFocused && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            bool down = !pointerOverUi && (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0));
             bool held = Input.GetKey(KeyCode.E) || Input.GetMouseButton(0);
             bool up = Input.GetKeyUp(KeyCode.E) || Input.GetMouseButtonUp(0);
 
