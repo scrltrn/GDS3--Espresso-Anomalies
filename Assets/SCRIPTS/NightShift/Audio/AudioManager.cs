@@ -35,6 +35,7 @@ namespace NightShift.Audio
         private float _droneTargetBlend;
         private float _neonTargetBlend;
         private bool _isPausedDuck;
+        private bool _usingUnifiedAmbience;
 
         public float MusicVolume => musicVolume;
         public float SfxVolume => sfxVolume;
@@ -86,21 +87,38 @@ namespace NightShift.Audio
 
         private void StartAmbienceAndMusic()
         {
-            _musicSource.clip      = Pick(soundBank != null ? soundBank.LofiBackgroundTrack : null, _fbLofi);
-            _rainSource.clip       = Pick(soundBank != null ? soundBank.RainOnWindow : null, _fbRain);
-            _roomToneSource.clip   = Pick(soundBank != null ? soundBank.CafeRoomTone : null, _fbRoom);
-            _neonBuzzSource.clip   = Pick(soundBank != null ? soundBank.NeonSignBuzz : null, _fbNeon);
-            _nightDroneSource.clip = Pick(soundBank != null ? soundBank.LowNightDrone : null, _fbDrone);
+            _usingUnifiedAmbience = soundBank != null && soundBank.UnifiedCafeAmbience != null;
 
+            _musicSource.clip      = Pick(soundBank != null ? soundBank.LofiBackgroundTrack : null, _fbLofi);
             _grinderSource.clip    = Pick(soundBank != null ? soundBank.CoffeeGrinder : null, _fbGrinder);
             _extractionSource.clip = Pick(soundBank != null ? soundBank.EspressoExtraction : null, _fbExtract);
             _steamSource.clip      = Pick(soundBank != null ? soundBank.MilkSteamWand : null, _fbSteam);
 
             _musicSource.Play();
-            _rainSource.Play();
-            _roomToneSource.Play();
-            _neonBuzzSource.Play();
-            _nightDroneSource.Play();
+
+            if (_usingUnifiedAmbience)
+            {
+                _rainSource.clip = soundBank.UnifiedCafeAmbience;
+                _rainSource.Play();
+
+                if (soundBank.LowNightDrone != null)
+                {
+                    _nightDroneSource.clip = soundBank.LowNightDrone;
+                    _nightDroneSource.Play();
+                }
+            }
+            else
+            {
+                _rainSource.clip       = Pick(soundBank != null ? soundBank.RainOnWindow : null, _fbRain);
+                _roomToneSource.clip   = Pick(soundBank != null ? soundBank.CafeRoomTone : null, _fbRoom);
+                _neonBuzzSource.clip   = Pick(soundBank != null ? soundBank.NeonSignBuzz : null, _fbNeon);
+                _nightDroneSource.clip = Pick(soundBank != null ? soundBank.LowNightDrone : null, _fbDrone);
+
+                _rainSource.Play();
+                _roomToneSource.Play();
+                _neonBuzzSource.Play();
+                _nightDroneSource.Play();
+            }
 
             ApplyVolumes();
         }
@@ -147,10 +165,23 @@ namespace NightShift.Audio
             float duck = _isPausedDuck ? 0.45f : 1.0f;
 
             if (_musicSource != null) _musicSource.volume = musicVolume * 0.36f * duck;
-            if (_rainSource != null) _rainSource.volume = sfxVolume * 0.26f * duck;
-            if (_roomToneSource != null) _roomToneSource.volume = sfxVolume * 0.18f * duck;
-            if (_neonBuzzSource != null) _neonBuzzSource.volume = sfxVolume * 0.14f * _neonTargetBlend * duck;
-            if (_nightDroneSource != null) _nightDroneSource.volume = musicVolume * 0.42f * _droneTargetBlend * duck;
+
+            if (_usingUnifiedAmbience)
+            {
+                if (_rainSource != null) _rainSource.volume = sfxVolume * 0.62f * duck;
+                if (_roomToneSource != null) _roomToneSource.volume = 0f;
+                if (_neonBuzzSource != null) _neonBuzzSource.volume = 0f;
+                bool hasRealDrone = soundBank != null && soundBank.LowNightDrone != null;
+                if (_nightDroneSource != null) _nightDroneSource.volume = hasRealDrone ? musicVolume * 0.42f * _droneTargetBlend * duck : 0f;
+            }
+            else
+            {
+                if (_rainSource != null) _rainSource.volume = sfxVolume * 0.26f * duck;
+                if (_roomToneSource != null) _roomToneSource.volume = sfxVolume * 0.18f * duck;
+                if (_neonBuzzSource != null) _neonBuzzSource.volume = sfxVolume * 0.14f * _neonTargetBlend * duck;
+                if (_nightDroneSource != null) _nightDroneSource.volume = musicVolume * 0.42f * _droneTargetBlend * duck;
+            }
+
             if (_oneShotSource != null) _oneShotSource.volume = sfxVolume;
         }
 

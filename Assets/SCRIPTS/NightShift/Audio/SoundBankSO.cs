@@ -6,6 +6,9 @@ namespace NightShift.Audio
     public class SoundBankSO : ScriptableObject
     {
         [Header("Ambience & Music (#1 - #5)")]
+        [Tooltip("Combined seamless loop (#1 Rain + #2 Fridge/Room + #3 Neon Buzz + #4 Midnight Undertone). Overrides individual procedural ambience fallbacks when assigned.")]
+        public AudioClip UnifiedCafeAmbience;
+
         [Tooltip("#1 Rain on window - Whole shift loop")]
         public AudioClip RainOnWindow;
 
