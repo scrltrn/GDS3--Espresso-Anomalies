@@ -26,7 +26,7 @@ MonoBehaviour:
   CoffeeGrinder: {fileID: 0}
   Tamp: {fileID: 0}
   EspressoExtraction: {fileID: 0}
-  MilkSteamWand: {fileID: 0}
+  MilkSteamWand: {fileID: 8300000, guid: da236d3459663e1409a503d43b644af3, type: 3}
   CupSlidesOnCounter: {fileID: 0}
   CoinsAndTip: {fileID: 0}
   SecurityAlarm: {fileID: 0}
