@@ -19,7 +19,7 @@ MonoBehaviour:
   LowNightDrone: {fileID: 0}
   LofiBackgroundTrack: {fileID: 0}
   DoorBell: {fileID: 0}
-  PatronFootsteps: {fileID: 0}
+  PatronFootsteps: {fileID: 8300000, guid: 55fb62fc2cbee974ebcd167675a2c83a, type: 3}
   StationSwitch: {fileID: 0}
   IdCardAndClipboard: {fileID: 0}
   ImpatientFingerTapping: {fileID: 0}

@@ -255,7 +255,7 @@ namespace NightShift.Audio
         // ─── One-Shot Triggers (#6 - #8, #10, #13 - #23) ─────────────────────────
 
         public void PlayDoorBell()       => PlayOneShot(soundBank?.DoorBell, _fbBell, 0.78f, 1f);
-        public void PlayFootstep()       => PlayOneShot(soundBank?.PatronFootsteps, _fbStep, 0.35f, Random.Range(0.92f, 1.08f));
+        public void PlayFootstep()       => PlayOneShot(soundBank?.PatronFootsteps, _fbStep, 0.58f, Random.Range(0.92f, 1.08f));
         public void PlayStationSwitch()  => PlayOneShot(soundBank?.StationSwitch, _fbSwitch, 0.45f, Random.Range(0.96f, 1.04f));
         public void PlayTamp()           => PlayOneShot(soundBank?.Tamp, _fbTamp, 0.70f, Random.Range(0.95f, 1.05f));
         public void PlayCupSlide()       => PlayOneShot(soundBank?.CupSlidesOnCounter, _fbCupSlide, 0.65f, 1f);
