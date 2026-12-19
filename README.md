@@ -100,8 +100,22 @@ Sound **never reveals a mimic before the player decides**. Spotting them stays a
 
 | Asset | Author / tool | Link | Licence |
 |-------|---------------|------|---------|
+
 | The sound of rain pouring on a balcony | hoshisato (Freesound) | [freesound.org](https://freesound.org/people/hoshisato/sounds/825226/) | CC0 1.0 |
 | Neon buzz, security alarm | TBD (Freesound) | TBD | CC0 only |
 | Lo-fi track, pass / fail jingle | TBD | TBD | TBD (royalty-free) |
 | Night drone, mimic stinger, attack glitch | AI-generated with ElevenLabs Sound Effects | [elevenlabs.io](https://elevenlabs.io) | Free plan: non-commercial use, credit “elevenlabs.io” |
+
+| coffee in cup | samplecat (Freesound) | [freesound.org](https://freesound.org/people/samplecat/sounds/11578/) |http://creativecommons.org/publicdomain/zero/1.0/ |
+|Walk Footstep with Clothing Foley 6 (Hard Floor/Wooden)| EvanBoyerman (Freesound) | [freesound.org](https://freesound.org/people/EvanBoyerman/sounds/754787/) |https://creativecommons.org/licenses/by/4.0/|
+| Case Register Fake | CapsLok (Freesound) | [freesound.org](https://freesound.org/people/CapsLok/sounds/184438/) |http://creativecommons.org/publicdomain/zero/1.0/ |
+| sh_shop_door_bell_openclose | shall555 (Freesound) | [freesound.org](https://freesound.org/people/shall555/sounds/72197/) |https://creativecommons.org/licenses/by/4.0/ |
+|BELLMisc_Call Bell Ring Multiple 01_KVV AUDIO| KVV_Audio (Freesound) | [freesound.org](https://freesound.org/people/KVV_Audio/sounds/803259/) |https://creativecommons.org/licenses/by/4.0/ |
+|Kettle_Set and Beep| connorgrail (Freesound) | [freesound.org](https://freesound.org/people/connorgrail/sounds/578417/) |http://creativecommons.org/publicdomain/zero/1.0/ |
+
+Foley, kettle boiling sound- Azal Tayyab
+
 | Patron dialogue (text) | Generated at runtime with the OpenAI API, plus a team-written fallback pool | [openai.com](https://openai.com) | OpenAI terms of use |
+
+
+
