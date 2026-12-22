@@ -145,7 +145,7 @@ Sound **never reveals a mimic before the player decides**. Spotting them stays a
 
 Foley, kettle boiling sound- Azal Tayyab
 
-| Patron dialogue (text) | Generated at runtime with the OpenAI API, plus a team-written fallback pool | [openai.com](https://openai.com) | OpenAI terms of use |
+| Patron dialogue (text) | Generated at runtime on the player's PC with Ollama + Llama 3.2 3B, plus a team-written fallback pool | [ollama.com](https://ollama.com) | Llama 3.2 Community License; Ollama MIT |
 
 
 
