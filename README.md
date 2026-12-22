@@ -14,6 +14,17 @@ A cozy-horror night shift where you brew coffee, check IDs and try not to serve 
 
 ---
 
+## 0. Download & play
+
+| Item | Where |
+|---|---|
+| Windows build (`NightShift_Windows.zip`, 40 MB) | Uzem submission |
+| Trailer (45 s, 1080p) | Uzem submission |
+| Full gameplay video (8:48, 1080p) | https://drive.google.com/file/d/1GDkjAMHj9DT85Z40J3zSOAyWlYDweK91/view |
+| Source | this repository, branch `main` |
+
+Unzip the build and run `NightShift.exe`. Windows 10/11, 64-bit, no install. For live AI patron answers start Ollama first (section 4b); without it the game uses hand-written lines. Headphones recommended: the jumpscare is loud by design.
+
 ## 1. Concept
 
 You are the night barista at a 24-hour café that sits on a dimensional crossroads. Patrons walk in, order a drink and show their ID, but some of them are mimics wearing a human shape. Check each face and ID card, brew good coffee for the humans and reject the mimics before they are served. To win, reach 06:00 with at least 250 coins and some reputation left, without letting three mimics through.
