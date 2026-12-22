@@ -53,6 +53,10 @@ Setup (Windows, tested with an RTX 3060 Ti; answers take about 0.4 s once the mo
 
 Endpoint, model name and the on/off switch live on the `NightShiftGameManager` component (`OllamaEndpoint`, `OllamaModel`, `UseLocalLlm`). Code: `Assets/SCRIPTS/NightShift/Patrons/OllamaPatronBrain.cs`.
 
+## 4c. AI use while building the game
+
+See [Docs/AI_PROMPT_LOG.md](Docs/AI_PROMPT_LOG.md) for which tools were used, by whom, for what, and what the team changed or checked. Every script written with AI assistance starts with a `// AI-assisted` header line that points to that log. Models, recordings, the README text, trailer and video were made without AI.
+
 ## 5. Scope
 
 **Size:** one level on one fixed screen. One shift is 8 minutes (06:00 to 06:00 in game time), and a full session is 5–10 minutes. It has three drinks (Espresso, Cappuccino, Black Midnight Drip) and four human patron types plus their mimic versions.
