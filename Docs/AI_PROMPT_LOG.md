@@ -16,9 +16,10 @@ into the repository. Scripts that were written with AI assistance carry a one-li
 | Gemini / Antigravity | Early scaffolding of the NightShift scripts and scene (Dec 2026, weeks 1–2) |
 | Ollama + `llama3.2:3b` (runtime, inside the game) | Patron dialogue answers when the player presses ASK. See README section 4b |
 | ElevenLabs | Midnight café ambience loop (audio asset, see README credits) |
+| Claude Code + ffmpeg | Picking the shots and cutting the 45 s trailer from our own gameplay recording |
 
 **Not used for:** 3D models made in Blender, hand-recorded sound effects, the
-README design text, the trailer and gameplay video.
+README design text and the gameplay recording itself (the trailer was cut from it with AI help, see the last entry).
 
 ---
 
@@ -71,6 +72,11 @@ Format: date · member · prompt (summarised in our own words) · result · what
 - **Result:** `Builds/Windows/NightShift.exe` (not committed, see `.gitignore`), fullscreen-window, product name "Night Shift".
 - **Checked/changed:** played the build start to finish before recording.
 
+### 2026-12-22 · Ömer (Cerezzass) · Trailer cut
+- **Prompt:** analyse our 8:48 gameplay recording and cut a 45-second trailer that shows the title, the core loop and one AI moment, using only readable, important shots.
+- **Result:** contact sheets and audio-peak analysis to find the shots, then an ffmpeg cut list: main menu, brewing, first ID check, "Reject Mimic" menu board, Viktor's ID card and his uncanny LLM answer, the ASK dialogue, glitch flash, jumpscare, title card in the game's typewriter font. Output `NightShift_Trailer.mp4`, 1920×1080, 45 s.
+- **Checked/changed:** the recording is ours and was not altered; we reviewed every cut on a contact sheet and confirmed the jumpscare frame landed inside the clip. No AI-generated footage or audio.
+
 ---
 
-Total entries: 10. Members: Omer Yigit Satil (Cerezzass), Merve Meva Tansal (scrltrn), Azal Tayyab (cinnominbon).
+Total entries: 11. Members: Omer Yigit Satil (Cerezzass), Merve Meva Tansal (scrltrn), Azal Tayyab (cinnominbon).
