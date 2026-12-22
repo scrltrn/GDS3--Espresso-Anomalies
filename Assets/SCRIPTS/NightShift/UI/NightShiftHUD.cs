@@ -67,6 +67,7 @@ namespace NightShift.UI
         [SerializeField] private TMP_Text idValuesText;
         [SerializeField] private TMP_Text idSealStampText;
         [SerializeField] private TMP_Text idSeenText;
+        private TMP_Text _idAskLabel;
         private PatronController _portraitOwner;
         private Texture _portraitTexture;
         [SerializeField] private Button idServeButton;
@@ -511,6 +512,14 @@ namespace NightShift.UI
                         _portraitOwner = gm.ActivePatron;
                     }
                     if (idPortraitImage != null) idPortraitImage.texture = _portraitTexture;
+
+                    if (idAskButton != null)
+                    {
+                        if (_idAskLabel == null) _idAskLabel = idAskButton.GetComponentInChildren<TMP_Text>();
+                        int left = gm.QuestionsRemaining;
+                        if (_idAskLabel != null) _idAskLabel.text = left > 0 ? $"ASK [Q]  {left} left" : "ASK [Q]  none";
+                        idAskButton.interactable = left > 0;
+                    }
 
                     if (idLabelsText != null)
                     {

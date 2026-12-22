@@ -28,6 +28,8 @@ namespace NightShift.Player
         private CharacterController _cc;
         private Vector3 _defaultCamLocalPos;
         private float _pitch;
+        private float _overlayYaw;    // look offset while the ID card is open
+        private float _overlayPitch;
         private float _verticalVelocity;
 
         private int _focusedStationIndex = -1;
@@ -140,9 +142,12 @@ namespace NightShift.Player
                     // Ask while the card stays open: the answer appears in the dialogue banner
                     gm.HandleAskAction();
                 }
+                UpdateOverlayLook(gm);
                 return;
             }
 
+            _overlayYaw = 0f;
+            _overlayPitch = 0f;
             HandleStationHotkeys();
 
             if (IsStationFocused)
@@ -221,6 +226,37 @@ namespace NightShift.Player
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
+        }
+
+        /// <summary>
+        /// With the ID card open the cursor is free for the buttons, so looking around works by
+        /// dragging with the left mouse button on the scene (not on UI) or with the arrow keys.
+        /// The look is an offset on top of the station camera, limited so the card never leaves the screen.
+        /// </summary>
+        private void UpdateOverlayLook(NightShiftGameManager gm)
+        {
+            if (!gm.IsIdOverlayOpen || playerCamera == null) return;
+
+            bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            float dx = 0f, dy = 0f;
+            if (Input.GetMouseButton(0) && !overUi)
+            {
+                dx = Input.GetAxis("Mouse X") * mouseSensitivity;
+                dy = Input.GetAxis("Mouse Y") * mouseSensitivity;
+            }
+            float kx = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            float ky = (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            dx += kx * 95f * Time.deltaTime;
+            dy += ky * 65f * Time.deltaTime;
+
+            _overlayYaw = Mathf.Clamp(_overlayYaw + dx, -70f, 70f);
+            _overlayPitch = Mathf.Clamp(_overlayPitch - dy, -40f, 40f);
+
+            Quaternion baseRot = IsStationFocused && ActiveStation != null && ActiveStation.CameraAnchor != null
+                ? ActiveStation.CameraAnchor.rotation
+                : transform.rotation * Quaternion.Euler(_pitch, 0f, 0f);
+            Quaternion target = baseRot * Quaternion.Euler(_overlayPitch, _overlayYaw, 0f);
+            playerCamera.transform.rotation = Quaternion.Slerp(playerCamera.transform.rotation, target, Time.deltaTime * 14f);
         }
 
         private void UpdateStationFocusCamera()

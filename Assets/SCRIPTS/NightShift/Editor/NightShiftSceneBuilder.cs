@@ -1363,7 +1363,7 @@ namespace NightShift.Editor
             Button resumeBtn   = MakeMinimalButton("ResumeBtn", pauseCard.transform, "RESUME", new Color(0.12f, 0.14f, 0.12f, 0.95f), CafePalette.ValidMint, new Vector2(0.14f, 0.32f), new Vector2(0.86f, 0.41f), TextAlignmentOptions.Center, 19);
             Button pRestartBtn = MakeMinimalButton("PauseRestartBtn", pauseCard.transform, "RESTART", new Color(0.13f, 0.11f, 0.10f, 0.95f), CafePalette.AccentAmber, new Vector2(0.14f, 0.21f), new Vector2(0.86f, 0.30f), TextAlignmentOptions.Center, 19);
             Button pTitleBtn   = MakeMinimalButton("PauseTitleBtn", pauseCard.transform, "MAIN MENU", new Color(0.11f, 0.10f, 0.11f, 0.95f), CafePalette.UiTextCream, new Vector2(0.14f, 0.10f), new Vector2(0.86f, 0.19f), TextAlignmentOptions.Center, 19);
-            MakeTmp("PauseKeyHint", pauseCard.transform, "WASD Move · 1-4 Focus · E Use · Space Serve · R Alarm", 13, CafePalette.UiTextMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.02f), new Vector2(0.95f, 0.08f), withOutline: false);
+            MakeTmp("PauseKeyHint", pauseCard.transform, "WASD Move · 1-4 Focus · E Use · Space Serve · Q Ask · R Alarm · Card open: drag or arrows to look", 13, CafePalette.UiTextMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.02f), new Vector2(0.95f, 0.08f), withOutline: false);
             pausePanel.SetActive(false);
 
             // 6. Minimalist Shift End Summary Screen
@@ -1594,7 +1594,7 @@ namespace NightShift.Editor
             return go;
         }
 
-        private static TMP_Text MakeTmp(string name, Transform parent, string content, float fontSize, Color color, TextAlignmentOptions align, Vector2 anchorMin, Vector2 anchorMax, bool withOutline = true, bool useTypewriterFont = false)
+        private static TMP_Text MakeTmp(string name, Transform parent, string content, float fontSize, Color color, TextAlignmentOptions align, Vector2 anchorMin, Vector2 anchorMax, bool withOutline = true, bool useTypewriterFont = true)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
@@ -1624,7 +1624,7 @@ namespace NightShift.Editor
             return tmp;
         }
 
-        private static Button MakeMinimalButton(string name, Transform parent, string label, Color bgColor, Color accentColor, Vector2 anchorMin, Vector2 anchorMax, TextAlignmentOptions align, float fontSize, bool useTypewriterFont = false)
+        private static Button MakeMinimalButton(string name, Transform parent, string label, Color bgColor, Color accentColor, Vector2 anchorMin, Vector2 anchorMax, TextAlignmentOptions align, float fontSize, bool useTypewriterFont = true)
         {
             GameObject btnGo = MakeUiPanel(name, parent, anchorMin, anchorMax, Vector2.zero, Vector2.zero, bgColor, raycastTarget: true);
             MakeUiPanel("AccentEdge", btnGo.transform, new Vector2(0f, 0f), new Vector2(0.025f, 1f), Vector2.zero, Vector2.zero, accentColor);

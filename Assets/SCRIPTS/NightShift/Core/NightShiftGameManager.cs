@@ -77,6 +77,7 @@ namespace NightShift.Core
         private float _nextPatronTimer = 1.6f;
         private int _lastArchetypeIndex = -1;
         private bool _impatientLineShown;
+        private bool _lookHintShown;
         private int _questionsAskedMask;
         private int _questionsAskedCount;
         public int QuestionsAskedCount => _questionsAskedCount;
@@ -252,6 +253,7 @@ namespace NightShift.Core
 
             _note22Pinned = false;
             _note00Pinned = false;
+            _lookHintShown = false;
             _visitedHumansTonight.Clear();
             _visitedHumanSet.Clear();
             _pinnedNotes.Clear();
@@ -734,6 +736,11 @@ namespace NightShift.Core
             if (AudioManager.Instance != null) AudioManager.Instance.PlayIdClipboard();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            if (!_lookHintShown)
+            {
+                _lookHintShown = true;
+                ShowFeedback("DRAG THE SCENE OR USE ARROW KEYS TO LOOK AT THE PATRON", CafePalette.UiTextMuted, 3.5f);
+            }
 
             if (_isTutorialMode)
             {
