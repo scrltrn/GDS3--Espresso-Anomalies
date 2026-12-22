@@ -36,7 +36,22 @@ Customer enters → read the order → check ID and face → **brew and serve** 
 | E or left click | Inspect the ID / use machine parts (hold E to grind) |
 | Space | Accept the order / serve the finished drink |
 | R | Reject the customer and sound the alarm |
+| Q | Ask the customer a question (2 per customer, costs a little patience) |
 | Esc | Pause |
+
+## 4b. Local AI patrons (optional, Ollama)
+
+Patrons answer your questions ([Q]) with a small language model running **locally** through [Ollama](https://ollama.com). The game decides whether a Mimic slips on a given answer; the model only writes the words in character (a tired human, or something wearing a human face). Nothing is sent to the internet.
+
+If Ollama is not installed or not running, the game silently falls back to hand-written answer lines, so this is optional.
+
+Setup (Windows, tested with an RTX 3060 Ti; answers take about 0.4 s once the model is loaded):
+
+1. Install Ollama from https://ollama.com/download (or in PowerShell: `irm https://ollama.com/install.ps1 | iex`).
+2. Download the model: `ollama pull llama3.2:3b` (about 2 GB).
+3. Start the game. The first shift warms the model up in the background; until then answers come from the hand-written pool.
+
+Endpoint, model name and the on/off switch live on the `NightShiftGameManager` component (`OllamaEndpoint`, `OllamaModel`, `UseLocalLlm`). Code: `Assets/SCRIPTS/NightShift/Patrons/OllamaPatronBrain.cs`.
 
 ## 5. Scope
 

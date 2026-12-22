@@ -44,6 +44,12 @@ namespace NightShift.Core
         /// <summary>Patience each question costs: chatting is not free, but it is cheap.</summary>
         public float QuestionPatienceCostSeconds = 5f;
 
+        [Header("Local LLM (Ollama) for patron answers")]
+        [Tooltip("When Ollama is running, patrons answer questions with a local language model. Otherwise hand-written lines are used.")]
+        public bool UseLocalLlm = true;
+        public string OllamaEndpoint = "http://localhost:11434";
+        public string OllamaModel = "llama3.2:3b";
+
         [Header("Scene References")]
         [SerializeField] private HybridFPSController playerController;
         [SerializeField] private CafeAtmosphereController atmosphere;
@@ -213,6 +219,7 @@ namespace NightShift.Core
         public void StartTutorial()
         {
             StartShiftInternal(tutorialMode: true);
+            if (UseLocalLlm) StartCoroutine(OllamaPatronBrain.Probe(OllamaEndpoint, OllamaModel));
         }
 
         public void SkipTutorial()
@@ -223,6 +230,7 @@ namespace NightShift.Core
         public void StartShift()
         {
             StartShiftInternal(tutorialMode: false);
+            if (UseLocalLlm) StartCoroutine(OllamaPatronBrain.Probe(OllamaEndpoint, OllamaModel));
         }
 
         private void StartShiftInternal(bool tutorialMode)
@@ -513,8 +521,26 @@ namespace NightShift.Core
 
             // Question rides in the speaker line so the one-line banner never overflows
             _currentDialogueSpeaker = $"YOU: \"{question}\"  →  {enc.Archetype.FullName.ToUpperInvariant()}";
-            _currentDialogueText = $"\"{answer}\"";
             ShowFeedback($"ASKED {_questionsAskedCount}/{PatronInterrogation.MaxQuestionsPerPatron}", CafePalette.UiTextMuted, 1.6f);
+
+            // Local LLM writes the words when it is running; the hand-written pool is the fallback.
+            // The coin flip (strange or not) was already made above, so difficulty does not depend on the model.
+            if (UseLocalLlm && OllamaPatronBrain.IsAvailable)
+            {
+                _currentDialogueText = "...";
+                PatronController askedPatron = _activePatron;
+                string fallback = answer;
+                StartCoroutine(OllamaPatronBrain.Ask(OllamaEndpoint, OllamaModel, enc, question, strange, llmAnswer =>
+                {
+                    if (_activePatron != askedPatron || _state != GameState.Playing) return;   // patron already left
+                    _currentDialogueText = $"\"{llmAnswer ?? fallback}\"";
+                    if (llmAnswer == null) Debug.LogWarning($"[NightShift] Ollama answer failed, used canned line. {OllamaPatronBrain.LastError}");
+                }));
+            }
+            else
+            {
+                _currentDialogueText = $"\"{answer}\"";
+            }
         }
 
         public void NotifyPatronImpatient(PatronController patron)
