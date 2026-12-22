@@ -40,7 +40,9 @@ namespace NightShift.Core
         public int MaxMimicBreaches = 3;
         public int MimicCatchBounty = 15;
         public float ShiftDurationSeconds = 480f; // 8 real minutes (18:00 -> 06:00)
-        public float BasePatronPatienceSeconds = 54f;
+        public float BasePatronPatienceSeconds = 95f;
+        /// <summary>Patience each question costs: chatting is not free, but it is cheap.</summary>
+        public float QuestionPatienceCostSeconds = 5f;
 
         [Header("Scene References")]
         [SerializeField] private HybridFPSController playerController;
@@ -69,6 +71,10 @@ namespace NightShift.Core
         private float _nextPatronTimer = 1.6f;
         private int _lastArchetypeIndex = -1;
         private bool _impatientLineShown;
+        private int _questionsAskedMask;
+        private int _questionsAskedCount;
+        public int QuestionsAskedCount => _questionsAskedCount;
+        public int QuestionsRemaining => Mathf.Max(0, PatronInterrogation.MaxQuestionsPerPatron - _questionsAskedCount);
 
         private bool _idOverlayOpen;
         private bool _notesOverlayOpen;
@@ -250,7 +256,9 @@ namespace NightShift.Core
                 "• PHOTO matches the face at the counter (hair, skin)\n" +
                 "• LOOK item on the card is actually worn\n" +
                 "• Not on tonight's SEEN list (each human visits once)\n" +
-                "• The BODY looks human: two eyes, normal height, normal skin, face forward");
+                "• The BODY looks human: two eyes, normal height, normal skin, face forward\n" +
+                "TIP: Press [Q] to ask them something (2 per patron). People answer like people.\n" +
+                "     A Mimic sometimes doesn't. A strange answer is a hint, not proof: check the card.");
 
             ClearActivePatron();
             CloseAllOverlays();
@@ -459,6 +467,8 @@ namespace NightShift.Core
 
             _activePatron = patron;
             _impatientLineShown = false;
+            _questionsAskedMask = 0;
+            _questionsAskedCount = 0;
             _currentDialogueSpeaker = "DOOR BELL";
             _currentDialogueText = "*Ding!* A patron steps in from the rain...";
 
@@ -475,6 +485,36 @@ namespace NightShift.Core
 
             _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
             _currentDialogueText = $"\"{patron.Encounter.GreetingLine}\"";
+        }
+
+        /// <summary>
+        /// Barista asks the waiting patron a small-talk question. Humans answer normally; a Mimic
+        /// sometimes answers in a way no person would. Two questions per patron, each costs patience.
+        /// </summary>
+        public void HandleAskAction()
+        {
+            if (_state != GameState.Playing || !HasWaitingPatron) return;
+
+            if (_questionsAskedCount >= PatronInterrogation.MaxQuestionsPerPatron)
+            {
+                ShowFeedback("THEY'VE HAD ENOUGH QUESTIONS", CafePalette.WarningOrange, 2.0f);
+                return;
+            }
+
+            ActivePatronEncounter enc = _activePatron.Encounter;
+            if (!PatronInterrogation.Ask(enc, ref _questionsAskedMask, out string question, out string answer, out bool strange))
+            {
+                return;
+            }
+
+            _questionsAskedCount++;
+            _activePatron.DrainPatience(QuestionPatienceCostSeconds);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayButtonClick();
+
+            // Question rides in the speaker line so the one-line banner never overflows
+            _currentDialogueSpeaker = $"YOU: \"{question}\"  →  {enc.Archetype.FullName.ToUpperInvariant()}";
+            _currentDialogueText = $"\"{answer}\"";
+            ShowFeedback($"ASKED {_questionsAskedCount}/{PatronInterrogation.MaxQuestionsPerPatron}", CafePalette.UiTextMuted, 1.6f);
         }
 
         public void NotifyPatronImpatient(PatronController patron)

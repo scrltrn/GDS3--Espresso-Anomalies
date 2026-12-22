@@ -70,6 +70,7 @@ namespace NightShift.UI
         private PatronController _portraitOwner;
         private Texture _portraitTexture;
         [SerializeField] private Button idServeButton;
+        [SerializeField] private Button idAskButton;
         [SerializeField] private Button idRejectButton;
         [SerializeField] private Button idCloseButton;
 
@@ -102,7 +103,7 @@ namespace NightShift.UI
             Image glitchOverlay, Image fadeOverlay,
             GameObject gauge, TMP_Text gaugeLabel, Image gaugeFill, RectTransform sweetRect,
             RawImage portrait, TMP_Text idLabels, TMP_Text idValues, TMP_Text idSeal, TMP_Text idSeen,
-            Button idServe, Button idReject, Button idClose,
+            Button idServe, Button idAsk, Button idReject, Button idClose,
             TMP_Text notesBody, Button notesClose,
             Slider music, Slider sfx, Button resume, Button pRestart, Button pTitle,
             TMP_Text endTitle, TMP_Text endReason, TMP_Text endStats, Button eRestart, Button eTitle)
@@ -140,6 +141,7 @@ namespace NightShift.UI
             idSealStampText = idSeal;
             idSeenText = idSeen;
             idServeButton = idServe;
+            idAskButton = idAsk;
             idRejectButton = idReject;
             idCloseButton = idClose;
             notesBodyText = notesBody;
@@ -207,6 +209,8 @@ namespace NightShift.UI
 
             if (idServeButton != null)
                 idServeButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.HandleSpaceAction(NightShiftGameManager.Instance.Player); });
+            if (idAskButton != null)
+                idAskButton.onClick.AddListener(() => { NightShiftGameManager.Instance?.HandleAskAction(); });
             if (idRejectButton != null)
                 idRejectButton.onClick.AddListener(() => { ClickSfx(); NightShiftGameManager.Instance?.HandleRejectAction(); });
             if (idCloseButton != null)

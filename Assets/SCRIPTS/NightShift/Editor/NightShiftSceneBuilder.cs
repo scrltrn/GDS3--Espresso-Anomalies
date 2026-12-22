@@ -1317,9 +1317,10 @@ namespace NightShift.Editor
             MakeUiPanel("CardFooterLine", cardBody.transform, new Vector2(0.05f, 0.135f), new Vector2(0.97f, 0.138f), Vector2.zero, Vector2.zero, CafePalette.Hex("#C9B998"));
             TMP_Text idSeenTxt = MakeTmp("IdSeenText", cardBody.transform, "SEEN TONIGHT:  nobody yet", 13, CafePalette.Hex("#5A4636"), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.04f), new Vector2(0.97f, 0.13f), withOutline: false);
 
-            Button idServeBtn  = MakeMinimalButton("IdServeBtn", idPanel.transform, "SERVE [Space]", new Color(0.10f, 0.16f, 0.12f, 0.96f), CafePalette.ValidMint, new Vector2(0.02f, 0.02f), new Vector2(0.33f, 0.11f), TextAlignmentOptions.Center, 15);
-            Button idRejectBtn = MakeMinimalButton("IdRejectBtn", idPanel.transform, "ALARM [R]", new Color(0.18f, 0.08f, 0.09f, 0.96f), CafePalette.AlertCrimson, new Vector2(0.35f, 0.02f), new Vector2(0.65f, 0.11f), TextAlignmentOptions.Center, 15);
-            Button idCloseBtn  = MakeMinimalButton("IdCloseBtn", idPanel.transform, "CLOSE [RMB]", new Color(0.12f, 0.10f, 0.10f, 0.96f), CafePalette.UiTextCream, new Vector2(0.67f, 0.02f), new Vector2(0.98f, 0.11f), TextAlignmentOptions.Center, 15);
+            Button idServeBtn  = MakeMinimalButton("IdServeBtn", idPanel.transform, "SERVE [Space]", new Color(0.10f, 0.16f, 0.12f, 0.96f), CafePalette.ValidMint, new Vector2(0.02f, 0.02f), new Vector2(0.26f, 0.11f), TextAlignmentOptions.Center, 14);
+            Button idAskBtn    = MakeMinimalButton("IdAskBtn", idPanel.transform, "ASK [Q]", new Color(0.14f, 0.12f, 0.08f, 0.96f), CafePalette.AccentAmber, new Vector2(0.27f, 0.02f), new Vector2(0.49f, 0.11f), TextAlignmentOptions.Center, 14);
+            Button idRejectBtn = MakeMinimalButton("IdRejectBtn", idPanel.transform, "ALARM [R]", new Color(0.18f, 0.08f, 0.09f, 0.96f), CafePalette.AlertCrimson, new Vector2(0.50f, 0.02f), new Vector2(0.74f, 0.11f), TextAlignmentOptions.Center, 14);
+            Button idCloseBtn  = MakeMinimalButton("IdCloseBtn", idPanel.transform, "CLOSE [RMB]", new Color(0.12f, 0.10f, 0.10f, 0.96f), CafePalette.UiTextCream, new Vector2(0.75f, 0.02f), new Vector2(0.98f, 0.11f), TextAlignmentOptions.Center, 14);
             idPanel.SetActive(false);
 
             // 3. Management Notes Overlay
@@ -1394,7 +1395,7 @@ namespace NightShift.Editor
                 glitchImg, fadeImg,
                 gaugeRoot, gaugeLabel, gaugeFill, sweetRect,
                 portraitImg, idLabelsTxt, idValuesTxt, idSealTxt, idSeenTxt,
-                idServeBtn, idRejectBtn, idCloseBtn,
+                idServeBtn, idAskBtn, idRejectBtn, idCloseBtn,
                 notesBody, notesCloseBtn,
                 musicSlider, sfxSlider, resumeBtn, pRestartBtn, pTitleBtn,
                 endTitle, endReason, endStats, eRestartBtn, eTitleBtn);

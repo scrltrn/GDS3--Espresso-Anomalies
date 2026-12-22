@@ -135,6 +135,11 @@ namespace NightShift.Player
                     gm.CloseAllOverlays();
                     gm.HandleRejectAction();
                 }
+                else if (Input.GetKeyDown(KeyCode.Q))
+                {
+                    // Ask while the card stays open: the answer appears in the dialogue banner
+                    gm.HandleAskAction();
+                }
                 return;
             }
 
@@ -407,6 +412,10 @@ namespace NightShift.Player
             else if (Input.GetKeyDown(KeyCode.R))
             {
                 gm.HandleRejectAction();
+            }
+            else if (Input.GetKeyDown(KeyCode.Q))
+            {
+                gm.HandleAskAction();
             }
         }
 

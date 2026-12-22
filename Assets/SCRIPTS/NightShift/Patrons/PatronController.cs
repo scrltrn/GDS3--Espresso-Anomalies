@@ -321,6 +321,13 @@ namespace NightShift.Patrons
             }
         }
 
+        /// <summary>Spends some of the patron's patience, e.g. while the barista chats instead of working.</summary>
+        public void DrainPatience(float seconds)
+        {
+            if (_stage != PatronStage.WaitingAtCounter) return;
+            _patience = Mathf.Clamp01(_patience - Mathf.Max(0f, seconds) / _maxPatienceSeconds);
+        }
+
         public void TriggerLeaveNormal()
         {
             _stage = PatronStage.Leaving;
