@@ -20,6 +20,13 @@ namespace NightShift.Core
         [SerializeField] private Transform[] steamWisps;
 
         private float _baseNeonIntensity = 3.2f;
+        private float _uncannyTimer;
+
+        /// <summary>0 = normal, 1 = every managed light off. Driven by the game manager during the death scare.</summary>
+        public float BlackoutLevel { get; set; }
+
+        /// <summary>Lights stutter for a moment: the café reacting to a Mimic's slipped answer.</summary>
+        public void TriggerUncannyFlicker(float seconds = 0.9f) => _uncannyTimer = Mathf.Max(_uncannyTimer, seconds);
         private float _basePendantIntensity = 8.5f;
         private float _nextLightningTime = 14f;
         private float _lightningFlash;
@@ -115,9 +122,18 @@ namespace NightShift.Core
             float noise = Mathf.PerlinNoise(Time.unscaledTime * (4.2f + shiftProgress * 9.5f), 4.2f);
             float flicker = noise > 0.28f ? Mathf.Lerp(0.70f, 1.0f, noise) : 0.10f;
 
+            // Uncanny stutter (Mimic slipped) and death blackout both scale every managed light
+            float lightScale = 1f - Mathf.Clamp01(BlackoutLevel);
+            if (_uncannyTimer > 0f)
+            {
+                _uncannyTimer -= Time.unscaledDeltaTime;
+                float stutter = Mathf.PerlinNoise(Time.unscaledTime * 38f, 2.3f) < 0.45f ? 0.08f : 0.75f;
+                lightScale *= stutter;
+            }
+
             if (neonPointLight != null)
             {
-                neonPointLight.intensity = _baseNeonIntensity * flicker;
+                neonPointLight.intensity = _baseNeonIntensity * flicker * lightScale;
             }
 
             // Unsettling occasional overhead lamp buzz/dip
@@ -125,7 +141,7 @@ namespace NightShift.Core
             {
                 float lampNoise = Mathf.PerlinNoise(Time.unscaledTime * (2.6f + shiftProgress * 5.0f), 11.7f);
                 float lampDip = lampNoise < (0.14f + shiftProgress * 0.08f) ? 0.28f : 1.0f;
-                flickeringPendantLight.intensity = _basePendantIntensity * lampDip;
+                flickeringPendantLight.intensity = _basePendantIntensity * lampDip * lightScale;
             }
 
             // Distant storm lightning flash outside the rainy window
@@ -141,13 +157,13 @@ namespace NightShift.Core
                 {
                     _lightningFlash = Mathf.MoveTowards(_lightningFlash, 0f, dt * 4.5f);
                 }
-                lightningLight.intensity = _lightningFlash * 3.8f;
+                lightningLight.intensity = _lightningFlash * 3.8f * lightScale;
             }
 
             if (streetLampLight != null)
             {
                 float lampPulse = 0.90f + 0.10f * Mathf.Sin(Time.unscaledTime * 2.1f);
-                streetLampLight.intensity = 2.6f * lampPulse;
+                streetLampLight.intensity = 2.6f * lampPulse * lightScale;
             }
 
             // Claustrophobic nocturnal fog deepens toward 00:00 and 06:00

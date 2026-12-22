@@ -1369,12 +1369,16 @@ namespace NightShift.Editor
             // 6. Minimalist Shift End Summary Screen
             GameObject endPanel = MakeUiPanel("ShiftEndScreen", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.03f, 0.05f, 0.78f), raycastTarget: true);
             GameObject endCard = MakeUiPanel("EndSummaryCard", endPanel.transform,
-                new Vector2(0.30f, 0.22f), new Vector2(0.70f, 0.78f), Vector2.zero, Vector2.zero, new Color(0.05f, 0.05f, 0.07f, 0.92f));
-            TMP_Text endTitle  = MakeTmp("EndTitle", endCard.transform, "06:00 SURVIVED", 38, CafePalette.ValidMint, TextAlignmentOptions.Center, new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.93f), useTypewriterFont: true);
-            TMP_Text endReason = MakeTmp("EndReason", endCard.transform, "", 18, CafePalette.UiTextMuted, TextAlignmentOptions.Center, new Vector2(0.08f, 0.65f), new Vector2(0.92f, 0.77f));
-            TMP_Text endStats  = MakeTmp("EndStats", endCard.transform, "", 20, CafePalette.UiTextCream, TextAlignmentOptions.Center, new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.63f));
-            Button eRestartBtn = MakeMinimalButton("EndRestartBtn", endCard.transform, "RETRY", new Color(0.12f, 0.15f, 0.12f, 0.95f), CafePalette.ValidMint, new Vector2(0.12f, 0.07f), new Vector2(0.48f, 0.18f), TextAlignmentOptions.Center, 19);
-            Button eTitleBtn   = MakeMinimalButton("EndTitleBtn", endCard.transform, "MENU", new Color(0.12f, 0.10f, 0.10f, 0.95f), CafePalette.UiTextCream, new Vector2(0.52f, 0.07f), new Vector2(0.88f, 0.18f), TextAlignmentOptions.Center, 19);
+                new Vector2(0.24f, 0.10f), new Vector2(0.76f, 0.90f), Vector2.zero, Vector2.zero, new Color(0.05f, 0.05f, 0.07f, 0.94f));
+            TMP_Text endTitle  = MakeTmp("EndTitle", endCard.transform, "06:00 SURVIVED", 38, CafePalette.ValidMint, TextAlignmentOptions.Center, new Vector2(0.06f, 0.84f), new Vector2(0.94f, 0.96f), useTypewriterFont: true);
+            TMP_Text endReason = MakeTmp("EndReason", endCard.transform, "", 17, CafePalette.UiTextMuted, TextAlignmentOptions.Center, new Vector2(0.08f, 0.75f), new Vector2(0.92f, 0.84f));
+            TMP_Text endStats  = MakeTmp("EndStats", endCard.transform, "", 17, CafePalette.UiTextCream, TextAlignmentOptions.Center, new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.74f));
+            MakeUiPanel("EndDivider", endCard.transform, new Vector2(0.08f, 0.605f), new Vector2(0.92f, 0.608f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
+            MakeTmp("EndMimicLogTitle", endCard.transform, "MIMIC DEBRIEF  —  who they were and how you could tell", 15, CafePalette.AccentAmber, TextAlignmentOptions.MidlineLeft, new Vector2(0.08f, 0.54f), new Vector2(0.92f, 0.60f));
+            TMP_Text endMimicLog = MakeTmp("EndMimicLog", endCard.transform, "", 14, CafePalette.UiTextCream, TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.54f), withOutline: false);
+            endMimicLog.lineSpacing = 6f;
+            Button eRestartBtn = MakeMinimalButton("EndRestartBtn", endCard.transform, "RETRY", new Color(0.12f, 0.15f, 0.12f, 0.95f), CafePalette.ValidMint, new Vector2(0.12f, 0.06f), new Vector2(0.48f, 0.16f), TextAlignmentOptions.Center, 19);
+            Button eTitleBtn   = MakeMinimalButton("EndTitleBtn", endCard.transform, "MENU", new Color(0.12f, 0.10f, 0.10f, 0.95f), CafePalette.UiTextCream, new Vector2(0.52f, 0.06f), new Vector2(0.88f, 0.16f), TextAlignmentOptions.Center, 19);
             endPanel.SetActive(false);
 
             // Fullscreen Glitch Flash & State Fade Overlays
@@ -1398,7 +1402,7 @@ namespace NightShift.Editor
                 idServeBtn, idAskBtn, idRejectBtn, idCloseBtn,
                 notesBody, notesCloseBtn,
                 musicSlider, sfxSlider, resumeBtn, pRestartBtn, pTitleBtn,
-                endTitle, endReason, endStats, eRestartBtn, eTitleBtn);
+                endTitle, endReason, endStats, endMimicLog, eRestartBtn, eTitleBtn);
 
             hud.BindTutorialAndReticle(
                 tutorialBtn, tutPanel, tutTitle, tutBody, tutActionBtn, tutActionLbl, reticleImg, quitBtn);

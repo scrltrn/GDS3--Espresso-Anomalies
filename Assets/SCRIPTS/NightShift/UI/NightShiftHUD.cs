@@ -90,6 +90,7 @@ namespace NightShift.UI
         [SerializeField] private TMP_Text endTitleText;
         [SerializeField] private TMP_Text endReasonText;
         [SerializeField] private TMP_Text endStatsText;
+        [SerializeField] private TMP_Text endMimicLogText;
         [SerializeField] private Button endRestartButton;
         [SerializeField] private Button endTitleButton;
 
@@ -107,7 +108,7 @@ namespace NightShift.UI
             Button idServe, Button idAsk, Button idReject, Button idClose,
             TMP_Text notesBody, Button notesClose,
             Slider music, Slider sfx, Button resume, Button pRestart, Button pTitle,
-            TMP_Text endTitle, TMP_Text endReason, TMP_Text endStats, Button eRestart, Button eTitle)
+            TMP_Text endTitle, TMP_Text endReason, TMP_Text endStats, TMP_Text endMimicLog, Button eRestart, Button eTitle)
         {
             titleScreen = title;
             gameplayHud = hud;
@@ -155,6 +156,7 @@ namespace NightShift.UI
             endTitleText = endTitle;
             endReasonText = endReason;
             endStatsText = endStats;
+            endMimicLogText = endMimicLog;
             endRestartButton = eRestart;
             endTitleButton = eTitle;
         }
@@ -291,6 +293,18 @@ namespace NightShift.UI
                 Color pc = CafePalette.UiTextCream;
                 pc.a = a;
                 titlePromptText.color = pc;
+            }
+
+            if (gm.State == GameState.Dying)
+            {
+                // Only the red flash lives during the death scare; everything else is dark
+                if (glitchFlashOverlay != null)
+                {
+                    Color gc = CafePalette.AlertCrimson;
+                    gc.a = gm.GlitchFlashAlpha * 0.55f;
+                    glitchFlashOverlay.color = gc;
+                }
+                return;
             }
 
             if (gm.State != GameState.Playing) return;
@@ -594,10 +608,27 @@ namespace NightShift.UI
             if (endStatsText != null)
             {
                 endStatsText.text =
-                    $"COINS:  {gm.Coins} / {gm.TargetCoins}\n" +
-                    $"REP:    {gm.Reputation} / {gm.StartingReputation}\n" +
-                    $"SERVED: {gm.HumansServed}  (Perfect: {gm.PerfectDrinksServed})\n" +
-                    $"MIMICS: {gm.MimicsCaught} Caught  |  {gm.MimicsBreached}/{gm.MaxMimicBreaches} Breach";
+                    $"COINS:  {gm.Coins} / {gm.TargetCoins}      REP:  {gm.Reputation} / {gm.StartingReputation}\n" +
+                    $"SERVED: {gm.HumansServed}  (Perfect: {gm.PerfectDrinksServed})      MIMICS: {gm.MimicsCaught} caught  |  {gm.MimicsBreached}/{gm.MaxMimicBreaches} breach";
+            }
+            if (endMimicLogText != null)
+            {
+                var sb = new StringBuilder();
+                if (gm.MimicLog.Count == 0)
+                {
+                    sb.Append("No Mimic reached the counter tonight.");
+                }
+                else
+                {
+                    for (int i = 0; i < gm.MimicLog.Count && i < 6; i++)
+                    {
+                        string line = gm.MimicLog[i];
+                        bool caught = line.Contains("CAUGHT");
+                        sb.Append(caught ? "<color=#4BB884>" : "<color=#DF3B3B>").Append(line).Append("</color>\n");
+                    }
+                    if (gm.MimicLog.Count > 6) sb.Append($"...and {gm.MimicLog.Count - 6} more.");
+                }
+                endMimicLogText.text = sb.ToString();
             }
         }
     }

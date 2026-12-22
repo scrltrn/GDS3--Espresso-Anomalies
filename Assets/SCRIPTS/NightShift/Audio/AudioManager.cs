@@ -31,6 +31,29 @@ namespace NightShift.Audio
         private AudioClip _fbExtract, _fbSteam, _fbCupSlide, _fbCoins, _fbClipboard;
         private AudioClip _fbFingerTap, _fbAlarm, _fbMimicReveal, _fbMimicAttack;
         private AudioClip _fbRepLoss, _fbNote, _fbClick, _fbPass, _fbFail;
+        private AudioClip _fbUncanny, _fbScare;
+        private AudioSource _scareSource;
+        private bool _scareSilence;
+
+        /// <summary>Mutes music and ambience instantly (the silence before a scare). Cleared by the next shift start.</summary>
+        public void SetScareSilence(bool on) => _scareSilence = on;
+
+        /// <summary>Short, quiet wrongness cue when a Mimic's answer slips: a detuned tone under a crackle.</summary>
+        public void PlayUncannyTell() => PlayOneShot(null, _fbUncanny, 0.62f, Random.Range(0.94f, 1.0f));
+
+        /// <summary>The jumpscare hit. Plays on its own source at full volume (ignores the SFX slider on purpose).</summary>
+        public void PlayJumpscare()
+        {
+            if (_fbScare == null) return;
+            if (_scareSource == null)
+            {
+                _scareSource = CreateLoopSource("SFX_Scare", false);
+                _scareSource.spatialBlend = 0f;
+            }
+            _scareSource.volume = 1f;
+            _scareSource.pitch = 1f;
+            _scareSource.PlayOneShot(_fbScare, 1f);
+        }
 
         private float _droneTargetBlend;
         private float _neonTargetBlend;
@@ -162,7 +185,7 @@ namespace NightShift.Audio
 
         private void ApplyVolumes()
         {
-            float duck = _isPausedDuck ? 0.45f : 1.0f;
+            float duck = _scareSilence ? 0f : (_isPausedDuck ? 0.45f : 1.0f);
 
             if (_musicSource != null) _musicSource.volume = musicVolume * 0.36f * duck;
 
@@ -432,6 +455,30 @@ namespace NightShift.Audio
                 int idx = Mathf.Clamp((int)(t / 0.20f), 0, 3);
                 float lt = t - idx * 0.20f;
                 return Mathf.Sin(2f * Mathf.PI * winNotes[idx] * t) * Mathf.Exp(-lt * 5.0f) * 0.42f;
+            });
+
+            // Uncanny tell: a slightly detuned pair of tones sliding apart under a soft crackle, 0.55 s
+            _fbUncanny = MakeClip("FB_Uncanny", sr, 0.55f, (t, i, n) =>
+            {
+                float a = Mathf.Sin(2f * Mathf.PI * 196f * t);
+                float b = Mathf.Sin(2f * Mathf.PI * (196f + 9f + t * 40f) * t);
+                float crackle = ((float)(rng.NextDouble() * 2.0 - 1.0)) * (((int)(t * 90f) % 7 == 0) ? 0.35f : 0.04f);
+                float env = Mathf.Min(1f, t * 25f) * Mathf.Exp(-t * 4.5f);
+                return ((a + b) * 0.22f + crackle) * env;
+            }, lowPassAlpha: 0.35f);
+
+            // Jumpscare: 25 ms of nothing, then a full-band burst + 42 Hz sub + rising screech, a second hit at 0.22 s, 1.6 s tail
+            _fbScare = MakeClip("FB_Jumpscare", sr, 1.6f, (t, i, n) =>
+            {
+                if (t < 0.025f) return 0f;
+                float lt = t - 0.025f;
+                float hit = Mathf.Exp(-lt * 6f) + (lt > 0.22f ? Mathf.Exp(-(lt - 0.22f) * 7f) * 0.8f : 0f);
+                float noise = ((float)(rng.NextDouble() * 2.0 - 1.0)) * 0.9f * hit;
+                float sub = Mathf.Sin(2f * Mathf.PI * 42f * lt) * 0.85f * Mathf.Exp(-lt * 1.6f);
+                float screechF = Mathf.Lerp(700f, 2400f, Mathf.Clamp01(lt * 2.5f));
+                float screech = Mathf.Clamp(Mathf.Sin(2f * Mathf.PI * screechF * lt) * 3f, -1f, 1f) * 0.55f * Mathf.Exp(-lt * 2.2f);
+                float growl = Mathf.Sin(2f * Mathf.PI * 95f * lt + Mathf.Sin(lt * 60f) * 3f) * 0.4f * Mathf.Exp(-lt * 1.2f);
+                return Mathf.Clamp(noise + sub + screech + growl, -0.95f, 0.95f);
             });
 
             float[] loseNotes = { 392.0f, 349.23f, 311.13f, 261.63f };

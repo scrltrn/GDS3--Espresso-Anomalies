@@ -14,7 +14,9 @@ namespace NightShift.Core
         Title = 0,
         Playing = 1,
         Paused = 2,
-        Ended = 3
+        Ended = 3,
+        /// <summary>Lost: the death scare is playing. No input, no HUD, end panel comes after.</summary>
+        Dying = 4
     }
 
     public enum TutorialStep
@@ -79,6 +81,11 @@ namespace NightShift.Core
         private bool _impatientLineShown;
         private bool _lookHintShown;
         private int _questionsAskedMask;
+
+        // Every Mimic met tonight, for the end-of-shift debrief: "NAME — OUTCOME — how you could have told"
+        private readonly List<string> _mimicLog = new List<string>();
+        public IReadOnlyList<string> MimicLog => _mimicLog;
+        private ActivePatronEncounter _lastMimicEncounter;   // the face the death scare wears
         private int _questionsAskedCount;
         public int QuestionsAskedCount => _questionsAskedCount;
         public int QuestionsRemaining => Mathf.Max(0, PatronInterrogation.MaxQuestionsPerPatron - _questionsAskedCount);
@@ -211,6 +218,8 @@ namespace NightShift.Core
             {
                 atmosphere.SetTitleCameraActive(true, playerController.PlayerCamera);
             }
+            RestoreLightsAfterScare();
+            if (AudioManager.Instance != null) AudioManager.Instance.SetScareSilence(false);
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -254,6 +263,10 @@ namespace NightShift.Core
             _note22Pinned = false;
             _note00Pinned = false;
             _lookHintShown = false;
+            _mimicLog.Clear();
+            _lastMimicEncounter = null;
+            RestoreLightsAfterScare();
+            if (AudioManager.Instance != null) AudioManager.Instance.SetScareSilence(false);
             _visitedHumansTonight.Clear();
             _visitedHumanSet.Clear();
             _pinnedNotes.Clear();
@@ -385,6 +398,13 @@ namespace NightShift.Core
                 return;
             }
 
+            if (_state == GameState.Dying)
+            {
+                // The scare runs on unscaled time; only the red flash decays here, nothing else reacts to input
+                if (_glitchFlashTimer > 0f) _glitchFlashTimer -= Time.unscaledDeltaTime * 1.4f;
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (_state == GameState.Playing || _state == GameState.Paused)
@@ -495,6 +515,13 @@ namespace NightShift.Core
 
             _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
             _currentDialogueText = $"\"{patron.Encounter.GreetingLine}\"";
+            if (patron.Encounter.IsMimic) _lastMimicEncounter = patron.Encounter;
+        }
+
+        private void LogMimic(ActivePatronEncounter enc, string outcome)
+        {
+            if (enc == null || !enc.IsMimic) return;
+            _mimicLog.Add($"{enc.Archetype.FullName.ToUpperInvariant()}  —  {outcome}\n      tell: {enc.AnomalyExplanation}");
         }
 
         /// <summary>
@@ -535,14 +562,23 @@ namespace NightShift.Core
                 StartCoroutine(OllamaPatronBrain.Ask(OllamaEndpoint, OllamaModel, enc, question, strange, llmAnswer =>
                 {
                     if (_activePatron != askedPatron || _state != GameState.Playing) return;   // patron already left
-                    _currentDialogueText = $"\"{llmAnswer ?? fallback}\"";
+                    RevealAnswer(llmAnswer ?? fallback, strange);
                     if (llmAnswer == null) Debug.LogWarning($"[NightShift] Ollama answer failed, used canned line. {OllamaPatronBrain.LastError}");
                 }));
             }
             else
             {
-                _currentDialogueText = $"\"{answer}\"";
+                RevealAnswer(answer, strange);
             }
+        }
+
+        /// <summary>Shows the answer; when the mask slipped, the café reacts: lights stutter and a detuned cue plays.</summary>
+        private void RevealAnswer(string answer, bool strange)
+        {
+            _currentDialogueText = $"\"{answer}\"";
+            if (!strange) return;
+            if (atmosphere != null) atmosphere.TriggerUncannyFlicker(0.9f);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayUncannyTell();
         }
 
         public void NotifyPatronImpatient(PatronController patron)
@@ -566,6 +602,7 @@ namespace NightShift.Core
             _currentDialogueSpeaker = patron.Encounter.Archetype.FullName;
             _currentDialogueText = "\"Forget it—I'm freezing out here and can't wait all night!\"";
             ShowFeedback("WALKED OUT  -1 REP", CafePalette.AlertCrimson, 3.0f);
+            LogMimic(patron.Encounter, "WALKED OUT unchallenged");
 
             patron.TriggerLeaveNormal();
             _nextPatronTimer = 1.8f;
@@ -606,6 +643,7 @@ namespace NightShift.Core
                 // Served a Mimic -> Breach!
                 _mimicsBreached++;
                 _glitchFlashTimer = 1.0f;
+                LogMimic(enc, "SERVED (breach)");
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayMimicAttack();
 
                 _currentDialogueSpeaker = "MIMIC BREACH";
@@ -695,6 +733,7 @@ namespace NightShift.Core
             {
                 _mimicsCaught++;
                 _coins += MimicCatchBounty;
+                LogMimic(enc, "CAUGHT");
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayMimicReveal();
 
                 _currentDialogueSpeaker = "EXPOSED MIMIC";
@@ -799,20 +838,174 @@ namespace NightShift.Core
 
         public void EndShift(bool won, string reason)
         {
-            if (_state == GameState.Ended) return;
+            if (_state == GameState.Ended || _state == GameState.Dying) return;
             _shiftWon = won;
             _endReason = reason;
             CloseAllOverlays();
-            ClearActivePatron();
 
-            if (AudioManager.Instance != null)
+            if (!won)
             {
-                AudioManager.Instance.PlayShiftEndJingle(won);
+                // Losing earns you a face: silence, darkness, then the last Mimic in yours.
+                StartCoroutine(DeathScareThenEnd());
+                return;
             }
 
+            ClearActivePatron();
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayShiftEndJingle(true);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SetState(GameState.Ended);
+        }
+
+        // ─── Death scare ─────────────────────────────────────────────────────────
+        // Beats (from horror design notes): cut all sound first so the silence is the setup; dark for a
+        // length the player cannot count; the hit lands on the same frame as the sound and the flash;
+        // hold it just long enough to register; cut to black; only then the debrief.
+
+        private readonly List<(Light light, float intensity)> _scareDimmedLights = new List<(Light, float)>();
+        private Color _ambientBeforeScare;
+        private bool _ambientSaved;
+
+        private System.Collections.IEnumerator DeathScareThenEnd()
+        {
+            SetState(GameState.Dying);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            if (AudioManager.Instance != null) AudioManager.Instance.SetScareSilence(true);
+
+            Camera cam = playerController != null ? playerController.PlayerCamera : Camera.main;
+            if (cam == null) { FinishEndAfterScare(); yield break; }
+
+            // 1. Lights die over ~0.7 s
+            _scareDimmedLights.Clear();
+            foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            {
+                if (l == null || !l.enabled) continue;
+                _scareDimmedLights.Add((l, l.intensity));
+            }
+            if (!_ambientSaved) { _ambientBeforeScare = RenderSettings.ambientLight; _ambientSaved = true; }
+            Color ambientStart = RenderSettings.ambientSkyColor;
+            for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime)
+            {
+                float k = 1f - Mathf.SmoothStep(0f, 1f, t / 0.7f);
+                foreach (var e in _scareDimmedLights) if (e.light != null) e.light.intensity = e.intensity * k;
+                if (atmosphere != null) atmosphere.BlackoutLevel = 1f - k;
+                RenderSettings.ambientSkyColor = ambientStart * k;
+                RenderSettings.ambientEquatorColor = Color.black;
+                RenderSettings.ambientGroundColor = Color.black;
+                yield return null;
+            }
+            foreach (var e in _scareDimmedLights) if (e.light != null) e.light.intensity = 0f;
+            if (atmosphere != null) atmosphere.BlackoutLevel = 1f;
+
+            // 2. Nothing, for a length the player cannot count
+            yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(0.6f, 1.15f));
+
+            // 3. The face: the last Mimic you met, with its mask off, lit by one cold light, feet on the floor
+            ActivePatronEncounter face = _lastMimicEncounter ?? (_activePatron != null ? _activePatron.Encounter : null);
+            if (face == null)
+            {
+                face = IDCardGenerator.GenerateEncounter(dialoguePool, 1f, -1, null, out int _);
+            }
+            var scareEnc = new ActivePatronEncounter
+            {
+                Archetype = face.Archetype,
+                ActualAppearance = face.ActualAppearance ?? face.Archetype,
+                Actual3DAccessory = face.Actual3DAccessory,
+                PhysicalTell = PhysicalTell.WideEyes,
+                IdCard = face.IdCard,
+                OrderedDrink = face.OrderedDrink,
+                IsMimic = true
+            };
+            ClearActivePatron();
+
+            // The camera may be pitched down at the counter, so the FACE is placed on the camera's actual
+            // view ray (far -> near) and the body hangs below it; the figure always turns to look into the lens.
+            Vector3 camPos = cam.transform.position;
+            Vector3 viewDir = cam.transform.forward;
+            const float headLocalY = 1.57f;                 // HeadRoot height on the patron rig
+            Vector3 headFar = camPos + viewDir * 2.6f;
+            Vector3 headNear = camPos + viewDir * 0.95f + Vector3.up * 0.12f;   // whole face in frame, eyes near centre
+            Vector3 farPos = headFar - Vector3.up * headLocalY;
+            Vector3 nearPos = headNear - Vector3.up * (headLocalY * 1.18f);   // scaled up at the end of the lunge
+            Vector3 faceDir = (camPos - headNear).normalized;                   // leans in, face aimed straight at the lens
+
+            var figureGo = new GameObject("DeathScareMimic");
+            var figure = figureGo.AddComponent<PatronController>();
+            figure.Initialize(scareEnc, farPos, farPos, 60f, patronBodyPrefab);
+            figure.enabled = false;
+            figureGo.transform.position = farPos;
+            figureGo.transform.rotation = Quaternion.LookRotation(faceDir);
+
+            // One cold light from above-left of the lens: enough to read the eyes, dark everywhere else
+            var keyGo = new GameObject("DeathScareLight");
+            keyGo.transform.position = camPos + viewDir * 0.1f + Vector3.up * 0.3f - cam.transform.right * 0.25f;
+            var key = keyGo.AddComponent<Light>();
+            key.type = LightType.Point;
+            key.range = 2.0f;                                 // lights the face, not the café behind it
+            key.color = CafePalette.RainMoonLight;
+            key.intensity = 0f;
+
+            Quaternion camRotBase = cam.transform.rotation;
+
+            // 4. Lunge: 0.22 s, sound + flash on the first frame
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayJumpscare();
+            _glitchFlashTimer = 0.9f;   // one red strobe on the hit, gone by the time the face settles
+            const float lunge = 0.22f;
+            for (float t = 0f; t < lunge; t += Time.unscaledDeltaTime)
+            {
+                float k = t / lunge; k = k * k;          // ease in: slow start, slams at the end
+                figureGo.transform.position = Vector3.Lerp(farPos, nearPos, k);
+                figureGo.transform.localScale = Vector3.one * Mathf.Lerp(1f, 1.18f, k);
+                key.intensity = Mathf.Lerp(0.8f, 1.9f, k);
+                cam.transform.rotation = camRotBase * Quaternion.Euler(UnityEngine.Random.Range(-3f, 3f) * k, UnityEngine.Random.Range(-3f, 3f) * k, UnityEngine.Random.Range(-2f, 2f) * k);
+                yield return null;
+            }
+
+            // 5. Hold: 0.75 s of shaking, light stuttering, head twitching
+            Transform head = null;
+            foreach (Transform tr in figureGo.GetComponentsInChildren<Transform>()) if (tr.name == "HeadRoot") { head = tr; break; }
+            for (float t = 0f; t < 0.75f; t += Time.unscaledDeltaTime)
+            {
+                float jitter = 0.03f;
+                figureGo.transform.position = nearPos + new Vector3(UnityEngine.Random.Range(-jitter, jitter), UnityEngine.Random.Range(-jitter, jitter), 0f);
+                if (head != null) head.localRotation = Quaternion.Euler(UnityEngine.Random.Range(-8f, 8f), UnityEngine.Random.Range(-10f, 10f), UnityEngine.Random.Range(-14f, 14f));
+                key.intensity = UnityEngine.Random.value < 0.15f ? 0.35f : 1.9f;
+                cam.transform.rotation = camRotBase * Quaternion.Euler(UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(-2.5f, 2.5f), UnityEngine.Random.Range(-1.5f, 1.5f));
+                yield return null;
+            }
+
+            // 6. Cut to black, then the debrief
+            Destroy(keyGo);
+            Destroy(figureGo);
+            cam.transform.rotation = camRotBase;
+            yield return new WaitForSecondsRealtime(0.45f);
+            FinishEndAfterScare();
+        }
+
+        private void FinishEndAfterScare()
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.SetScareSilence(false);
+                AudioManager.Instance.PlayShiftEndJingle(false);
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SetState(GameState.Ended);
+        }
+
+        private void RestoreLightsAfterScare()
+        {
+            foreach (var e in _scareDimmedLights) if (e.light != null) e.light.intensity = e.intensity;
+            _scareDimmedLights.Clear();
+            if (atmosphere != null) atmosphere.BlackoutLevel = 0f;
+            if (_ambientSaved)
+            {
+                RenderSettings.ambientSkyColor = CafePalette.Hex("#131D30");
+                RenderSettings.ambientEquatorColor = CafePalette.Hex("#1A1414");
+                RenderSettings.ambientGroundColor = CafePalette.Hex("#0D0A09");
+            }
         }
 
         // Verification hooks for Playable-Loop floor checks
