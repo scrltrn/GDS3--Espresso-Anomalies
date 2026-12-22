@@ -33,7 +33,25 @@ namespace NightShift.Patrons
         ForgedOfficialSeal = 3,
         AgeOrDistrictContradiction = 4,
         AppearanceMismatch = 5,
-        DuplicateVisitor = 6
+        DuplicateVisitor = 6,
+        /// <summary>ID is perfectly clean; the only tell is the body itself (see <see cref="PhysicalTell"/>).</summary>
+        PhysicalDeformity = 7
+    }
+
+    /// <summary>
+    /// A visible flaw in how a Mimic holds its human shape. Only Mimics ever carry one.
+    /// </summary>
+    public enum PhysicalTell
+    {
+        None = 0,
+        MissingEye = 1,      // one eye socket is simply empty
+        ThirdEye = 2,        // an extra eye sits in the forehead
+        Towering = 3,        // stretched ~40% taller than any human
+        Shrunken = 4,        // ~70% of normal size, child-like but adult proportions
+        AshenSkin = 5,       // grey-green, bloodless skin
+        BackwardsFace = 6,   // face (eyes, hair, accessories) sits on the back of the head
+        WideEyes = 7,        // huge eyes that never blink
+        TiltedHead = 8       // head locked at an unnatural sideways angle
     }
 
     [System.Serializable]
@@ -77,6 +95,7 @@ namespace NightShift.Patrons
         public DrinkType OrderedDrink;
         public GeneratedIdCard IdCard;
         public PatronAccessory Actual3DAccessory;
+        public PhysicalTell PhysicalTell;
         public string GreetingLine;
     }
 }

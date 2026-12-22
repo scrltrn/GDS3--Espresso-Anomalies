@@ -145,6 +145,31 @@ namespace NightShift.Patrons
             "Unmapped Rift"
         };
 
+        /// <summary>Chance that a Mimic with an ID anomaly ALSO shows a bodily flaw (an extra hint, not required).</summary>
+        public const float BonusPhysicalTellChance = 0.40f;
+
+        public static string PhysicalTellToLabel(PhysicalTell tell)
+        {
+            switch (tell)
+            {
+                case PhysicalTell.MissingEye:    return "one eye socket is empty";
+                case PhysicalTell.ThirdEye:      return "a third eye in the forehead";
+                case PhysicalTell.Towering:      return "far too tall for a human";
+                case PhysicalTell.Shrunken:      return "shrunken to child height";
+                case PhysicalTell.AshenSkin:     return "grey, bloodless skin";
+                case PhysicalTell.BackwardsFace: return "face sits on the back of the head";
+                case PhysicalTell.WideEyes:      return "huge eyes that never blink";
+                case PhysicalTell.TiltedHead:    return "head locked at an unnatural angle";
+                default: return "no bodily flaw";
+            }
+        }
+
+        private static PhysicalTell RollPhysicalTell()
+        {
+            int count = System.Enum.GetValues(typeof(PhysicalTell)).Length;
+            return (PhysicalTell)Random.Range(1, count);
+        }
+
         public static string AccessoryToLabel(PatronAccessory acc)
         {
             switch (acc)
@@ -214,6 +239,7 @@ namespace NightShift.Patrons
             };
 
             PatronAccessory actual3DAcc = arch.ExpectedAccessory;
+            PhysicalTell physicalTell = PhysicalTell.None;
             AnomalyType anomaly = AnomalyType.None;
             string explanation = "Valid Human Transit ID";
 
@@ -226,10 +252,17 @@ namespace NightShift.Patrons
                 }
                 else
                 {
-                    anomaly = (AnomalyType)Random.Range(1, 6);
+                    // 1..5 = ID anomalies, 7 = clean ID but a visibly wrong body
+                    anomaly = (AnomalyType)Random.Range(1, 7);
+                    if (anomaly == AnomalyType.DuplicateVisitor) anomaly = AnomalyType.PhysicalDeformity;
                 }
                 switch (anomaly)
                 {
+                    case AnomalyType.PhysicalDeformity:
+                        physicalTell = RollPhysicalTell();
+                        explanation = $"ID is clean, but the body is wrong: {PhysicalTellToLabel(physicalTell)}";
+                        break;
+
                     case AnomalyType.ExpiredOrInvalidDate:
                         if (Random.value < 0.65f)
                         {
@@ -293,6 +326,13 @@ namespace NightShift.Patrons
                         explanation = $"3D Patron lacks listed '{AccessoryToLabel(arch.ExpectedAccessory)}' on ID";
                         break;
                 }
+
+                // Sometimes (not always) a Mimic with an ID anomaly also fails to hold a human shape.
+                if (physicalTell == PhysicalTell.None && Random.value < BonusPhysicalTellChance)
+                {
+                    physicalTell = RollPhysicalTell();
+                    explanation += $" + body tell: {PhysicalTellToLabel(physicalTell)}";
+                }
             }
 
             string greeting = dialoguePool != null
@@ -308,6 +348,7 @@ namespace NightShift.Patrons
                 OrderedDrink = drink,
                 IdCard = card,
                 Actual3DAccessory = actual3DAcc,
+                PhysicalTell = physicalTell,
                 GreetingLine = greeting
             };
         }
@@ -345,6 +386,7 @@ namespace NightShift.Patrons
                 OrderedDrink = drink,
                 IdCard = card,
                 Actual3DAccessory = arch.ExpectedAccessory,
+                PhysicalTell = PhysicalTell.None,
                 GreetingLine = greeting
             };
         }

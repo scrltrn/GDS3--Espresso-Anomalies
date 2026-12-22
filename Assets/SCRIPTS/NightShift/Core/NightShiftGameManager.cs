@@ -247,7 +247,9 @@ namespace NightShift.Core
                 "• Age must match (2026 - Birth Year) & Valid District\n" +
                 "• Official Seal: CROSSROADS OFFICIAL\n" +
                 "• Listed Accessory must match the patron standing in front of you!\n" +
-                "• NO REPEAT VISITORS: Each human visits ONCE per night. A 2nd visit is a Mimic!");
+                "• NO REPEAT VISITORS: Each human visits ONCE per night. A 2nd visit is a Mimic!\n" +
+                "• LOOK AT THE BODY: Mimics sometimes can't hold a human shape. Missing eye, third eye,\n" +
+                "  wrong height, grey skin, a face on backwards, unblinking eyes, a crooked head = MIMIC.");
 
             ClearActivePatron();
             CloseAllOverlays();

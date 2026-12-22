@@ -40,6 +40,15 @@ namespace NightShift.Patrons
         private Transform _leftEye;
         private Transform _rightEye;
         private readonly List<MeshRenderer> _allRenderers = new List<MeshRenderer>();
+        // (renderer, material slot) pairs that show skin, so a PhysicalTell can recolor only the flesh
+        private readonly List<KeyValuePair<MeshRenderer, int>> _skinSlots = new List<KeyValuePair<MeshRenderer, int>>();
+
+        // Physical tell state (Mimics only)
+        private Quaternion _headBaseRotation = Quaternion.identity;
+        private float _faceZ = 0.145f;   // local z of the face surface under HeadRoot
+        private float _eyeX = 0.062f;    // half the distance between the eyes
+        private Vector3 _eyeOpenScale = new Vector3(0.045f, 0.052f, 0.03f);
+        private bool _eyesCanBlink = true;
 
         public ActivePatronEncounter Encounter => _encounter;
         public PatronStage Stage => _stage;
@@ -61,6 +70,7 @@ namespace NightShift.Patrons
             transform.position = _doorPosition;
             LookToward(_thresholdPosition, instant: true);
             BuildStylizedVisual(encounter, bodyPrefab);
+            ApplyPhysicalTell(encounter.PhysicalTell);
         }
 
         private void Update()
@@ -224,7 +234,7 @@ namespace NightShift.Patrons
             if (_headRoot != null && _stage == PatronStage.WaitingAtCounter)
             {
                 float sway = Mathf.Sin(Time.time * 1.3f) * 4.5f;
-                _headRoot.localRotation = Quaternion.Euler(2f, sway, 0f);
+                _headRoot.localRotation = _headBaseRotation * Quaternion.Euler(2f, sway, 0f);
             }
 
             _blinkTimer -= Time.deltaTime;
@@ -232,9 +242,83 @@ namespace NightShift.Patrons
             {
                 _blinkTimer = Random.Range(2.4f, 4.8f);
             }
-            bool blinking = _blinkTimer < 0.11f;
-            if (_leftEye != null) _leftEye.localScale = new Vector3(0.045f, blinking ? 0.008f : 0.052f, 0.03f);
-            if (_rightEye != null) _rightEye.localScale = new Vector3(0.045f, blinking ? 0.008f : 0.052f, 0.03f);
+            bool blinking = _eyesCanBlink && _blinkTimer < 0.11f;
+            Vector3 eyeScale = blinking ? new Vector3(_eyeOpenScale.x, 0.008f, _eyeOpenScale.z) : _eyeOpenScale;
+            if (_leftEye != null) _leftEye.localScale = eyeScale;
+            if (_rightEye != null) _rightEye.localScale = eyeScale;
+        }
+
+        /// <summary>
+        /// Deforms the finished visual so a Mimic visibly fails to pass as human. Called once after the body is built.
+        /// </summary>
+        private void ApplyPhysicalTell(PhysicalTell tell)
+        {
+            if (tell == PhysicalTell.None || _bodyRoot == null || _headRoot == null) return;
+
+            switch (tell)
+            {
+                case PhysicalTell.MissingEye:
+                {
+                    Transform gone = Random.value < 0.5f ? _leftEye : _rightEye;
+                    if (gone != null)
+                    {
+                        MeshRenderer mr = gone.GetComponent<MeshRenderer>();
+                        if (mr != null) _allRenderers.Remove(mr);
+                        Destroy(gone.gameObject);
+                        if (gone == _leftEye) _leftEye = null; else _rightEye = null;
+                    }
+                    break;
+                }
+
+                case PhysicalTell.ThirdEye:
+                    // Forehead, just below the hair fringe, pushed out past the brow so hair can't swallow it
+                    MakePart("ThirdEye", PrimitiveType.Sphere, _headRoot,
+                        new Vector3(0f, 0.085f, _faceZ + 0.02f), new Vector3(0.05f, 0.058f, 0.03f), Quaternion.Euler(-14f, 0f, 0f), CafePalette.BaseboardTrim);
+                    break;
+
+                case PhysicalTell.Towering:
+                    _bodyRoot.localScale = new Vector3(1.04f, 1.42f, 1.04f);
+                    break;
+
+                case PhysicalTell.Shrunken:
+                    _bodyRoot.localScale = new Vector3(0.78f, 0.70f, 0.78f);
+                    break;
+
+                case PhysicalTell.AshenSkin:
+                {
+                    Material ashen = CafePalette.GetToonMaterial(CafePalette.Hex("#8E9A8C"));
+                    for (int i = 0; i < _skinSlots.Count; i++)
+                    {
+                        MeshRenderer mr = _skinSlots[i].Key;
+                        if (mr == null) continue;
+                        Material[] mats = mr.sharedMaterials;
+                        int slot = _skinSlots[i].Value;
+                        if (slot >= 0 && slot < mats.Length)
+                        {
+                            mats[slot] = ashen;
+                            mr.sharedMaterials = mats;
+                        }
+                    }
+                    break;
+                }
+
+                case PhysicalTell.BackwardsFace:
+                    _headBaseRotation = Quaternion.Euler(0f, 180f, 0f);
+                    _headRoot.localRotation = _headBaseRotation;
+                    break;
+
+                case PhysicalTell.WideEyes:
+                    _eyeOpenScale = new Vector3(0.095f, 0.11f, 0.045f);
+                    _eyesCanBlink = false;
+                    if (_leftEye != null) _leftEye.localPosition += new Vector3(-0.015f, 0.005f, 0.012f);
+                    if (_rightEye != null) _rightEye.localPosition += new Vector3(0.015f, 0.005f, 0.012f);
+                    break;
+
+                case PhysicalTell.TiltedHead:
+                    _headBaseRotation = Quaternion.Euler(0f, 0f, Random.value < 0.5f ? 34f : -34f);
+                    _headRoot.localRotation = _headBaseRotation;
+                    break;
+            }
         }
 
         public void TriggerLeaveNormal()
@@ -292,7 +376,11 @@ namespace NightShift.Patrons
                     for (int i = 0; i < mats.Length; i++)
                     {
                         string n = mats[i] != null ? mats[i].name : "";
-                        if (n.Contains("Skin")) mapped[i] = CafePalette.GetToonMaterial(a.SkinColor);
+                        if (n.Contains("Skin"))
+                        {
+                            mapped[i] = CafePalette.GetToonMaterial(a.SkinColor);
+                            _skinSlots.Add(new KeyValuePair<MeshRenderer, int>(mr, i));
+                        }
                         else if (n.Contains("OutfitPrimary")) mapped[i] = CafePalette.GetToonMaterial(a.OutfitPrimary);
                         else if (n.Contains("OutfitSecondary")) mapped[i] = CafePalette.GetToonMaterial(a.OutfitSecondary);
                         else mapped[i] = CafePalette.GetToonMaterial(CafePalette.MachineDarkMetal);
@@ -314,24 +402,32 @@ namespace NightShift.Patrons
                     new Vector3(0f, 1.12f, 0f), new Vector3(0.46f, 0.42f, 0.30f), Quaternion.identity, a.OutfitPrimary);
                 MakePart("ShirtLapel", PrimitiveType.Cube, _bodyRoot,
                     new Vector3(0f, 1.16f, 0.135f), new Vector3(0.15f, 0.26f, 0.06f), Quaternion.Euler(6f, 0f, 0f), a.OutfitSecondary);
-                MakePart("Neck", PrimitiveType.Cylinder, _bodyRoot,
-                    new Vector3(0f, 1.36f, 0f), new Vector3(0.13f, 0.08f, 0.13f), Quaternion.identity, a.SkinColor);
+                RegisterSkin(MakePart("Neck", PrimitiveType.Cylinder, _bodyRoot,
+                    new Vector3(0f, 1.36f, 0f), new Vector3(0.13f, 0.08f, 0.13f), Quaternion.identity, a.SkinColor));
 
                 _headRoot = new GameObject("HeadRoot").transform;
                 _headRoot.SetParent(_bodyRoot, false);
                 _headRoot.localPosition = new Vector3(0f, 1.54f, 0f);
 
-                MakePart("Head", PrimitiveType.Sphere, _headRoot,
-                    Vector3.zero, new Vector3(0.32f, 0.35f, 0.31f), Quaternion.identity, a.SkinColor);
-                MakePart("Nose", PrimitiveType.Cube, _headRoot,
-                    new Vector3(0f, -0.01f, 0.155f), new Vector3(0.038f, 0.052f, 0.045f), Quaternion.Euler(10f, 0f, 0f), a.SkinColor);
+                RegisterSkin(MakePart("Head", PrimitiveType.Sphere, _headRoot,
+                    Vector3.zero, new Vector3(0.32f, 0.35f, 0.31f), Quaternion.identity, a.SkinColor));
+                RegisterSkin(MakePart("Nose", PrimitiveType.Cube, _headRoot,
+                    new Vector3(0f, -0.01f, 0.155f), new Vector3(0.038f, 0.052f, 0.045f), Quaternion.Euler(10f, 0f, 0f), a.SkinColor));
             }
+
+            // Face geometry differs: the Blender head is wider (half-width ~0.27) and its face surface sits at z≈0.174,
+            // while the primitive head sphere's face is at z≈0.145. Eyes must sit ON the surface or they are swallowed.
+            bool fbxFace = bodyPrefab != null;
+            _faceZ = fbxFace ? 0.174f : 0.145f;
+            _eyeX = fbxFace ? 0.09f : 0.062f;
+            float eyeZ = fbxFace ? _faceZ + 0.03f : _faceZ;   // in front of the glasses rims on the FBX face
+            float rimZ = fbxFace ? _faceZ + 0.018f : 0.162f;
 
             // Eyes (always dynamic for blinking)
             _leftEye = MakePart("LeftEye", PrimitiveType.Sphere, _headRoot,
-                new Vector3(-0.062f, 0.03f, 0.145f), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
+                new Vector3(-_eyeX, 0.03f, eyeZ), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
             _rightEye = MakePart("RightEye", PrimitiveType.Sphere, _headRoot,
-                new Vector3(0.062f, 0.03f, 0.145f), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
+                new Vector3(_eyeX, 0.03f, eyeZ), new Vector3(0.042f, 0.048f, 0.03f), Quaternion.identity, CafePalette.BaseboardTrim);
 
             // Hair style silhouettes
             switch (a.HairStyle)
@@ -386,12 +482,13 @@ namespace NightShift.Patrons
 
             if (hasGlasses)
             {
+                float rimX = fbxFace ? _eyeX : 0.07f;
                 MakePart("GlassesBridge", PrimitiveType.Cube, _headRoot,
-                    new Vector3(0f, 0.035f, 0.165f), new Vector3(0.18f, 0.016f, 0.018f), Quaternion.identity, CafePalette.MachineBrass);
+                    new Vector3(0f, 0.035f, rimZ + 0.003f), new Vector3(rimX * 2.6f, 0.016f, 0.018f), Quaternion.identity, CafePalette.MachineBrass);
                 MakePart("GlassesRimL", PrimitiveType.Cylinder, _headRoot,
-                    new Vector3(-0.07f, 0.032f, 0.162f), new Vector3(0.075f, 0.008f, 0.075f), Quaternion.Euler(90f, 0f, 0f), CafePalette.MachineBrass);
+                    new Vector3(-rimX, 0.032f, rimZ), new Vector3(0.075f, 0.008f, 0.075f), Quaternion.Euler(90f, 0f, 0f), CafePalette.MachineBrass);
                 MakePart("GlassesRimR", PrimitiveType.Cylinder, _headRoot,
-                    new Vector3(0.07f, 0.032f, 0.162f), new Vector3(0.075f, 0.008f, 0.075f), Quaternion.Euler(90f, 0f, 0f), CafePalette.MachineBrass);
+                    new Vector3(rimX, 0.032f, rimZ), new Vector3(0.075f, 0.008f, 0.075f), Quaternion.Euler(90f, 0f, 0f), CafePalette.MachineBrass);
             }
 
             if (hasScarf)
@@ -435,6 +532,12 @@ namespace NightShift.Patrons
                 MakePart("EarringR", PrimitiveType.Sphere, _headRoot,
                     new Vector3(0.165f, -0.04f, 0.01f), new Vector3(0.042f, 0.055f, 0.042f), Quaternion.identity, CafePalette.MachineBrass);
             }
+        }
+
+        private void RegisterSkin(Transform part)
+        {
+            MeshRenderer mr = part != null ? part.GetComponent<MeshRenderer>() : null;
+            if (mr != null) _skinSlots.Add(new KeyValuePair<MeshRenderer, int>(mr, 0));
         }
 
         private Transform MakePart(string partName, PrimitiveType type, Transform parent, Vector3 localPos, Vector3 localScale, Quaternion localRot, Color color)
