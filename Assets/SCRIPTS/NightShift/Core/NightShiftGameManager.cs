@@ -105,6 +105,7 @@ namespace NightShift.Core
 
         public float NormalizedShiftProgress => Mathf.Clamp01(_elapsedShiftSeconds / Mathf.Max(30f, ShiftDurationSeconds));
         public bool HasWaitingPatron => _activePatron != null && _activePatron.IsWaitingAtCounter;
+        public GameObject PatronBodyPrefab => patronBodyPrefab;
         public PatronController ActivePatron => _activePatron;
         public DrinkType CurrentPatronOrder => HasWaitingPatron ? _activePatron.Encounter.OrderedDrink : DrinkType.None;
         public Transform BaristaLookTarget => baristaLookTarget;
@@ -242,14 +243,14 @@ namespace NightShift.Core
             _pinnedNotes.Clear();
             _pinnedNotes.Add(
                 "18:00 SHIFT BRIEFING (DATE: 12 / 2026)\n" +
-                "• Valid ID Format: CR-[4 Digits]-[First Letter of Surname]\n" +
-                "• Expiry must be 12/2026 or later (months 01–12)\n" +
-                "• Age must match (2026 - Birth Year) & Valid District\n" +
-                "• Official Seal: CROSSROADS OFFICIAL\n" +
-                "• Listed Accessory must match the patron standing in front of you!\n" +
-                "• NO REPEAT VISITORS: Each human visits ONCE per night. A 2nd visit is a Mimic!\n" +
-                "• LOOK AT THE BODY: Mimics sometimes can't hold a human shape. Missing eye, third eye,\n" +
-                "  wrong height, grey skin, a face on backwards, unblinking eyes, a crooked head = MIMIC.");
+                "A valid human ID passes ALL of these. One miss = MIMIC, hit the alarm.\n" +
+                "• ID NO starts with CR-\n" +
+                "• EXP is 12/2026 or later\n" +
+                "• Seal reads exactly: CROSSROADS OFFICIAL\n" +
+                "• PHOTO matches the face at the counter (hair, skin)\n" +
+                "• LOOK item on the card is actually worn\n" +
+                "• Not on tonight's SEEN list (each human visits once)\n" +
+                "• The BODY looks human: two eyes, normal height, normal skin, face forward");
 
             ClearActivePatron();
             CloseAllOverlays();

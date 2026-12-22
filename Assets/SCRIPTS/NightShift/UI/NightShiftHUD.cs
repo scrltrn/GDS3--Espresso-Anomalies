@@ -62,10 +62,13 @@ namespace NightShift.UI
         [SerializeField] private RectTransform gaugeSweetSpotRect;
 
         [Header("ID Card Inspection Overlay")]
-        [SerializeField] private Image idPortraitSwatch;
-        [SerializeField] private Image idOutfitSwatch;
-        [SerializeField] private TMP_Text idFieldsText;
+        [SerializeField] private RawImage idPortraitImage;
+        [SerializeField] private TMP_Text idLabelsText;
+        [SerializeField] private TMP_Text idValuesText;
         [SerializeField] private TMP_Text idSealStampText;
+        [SerializeField] private TMP_Text idSeenText;
+        private PatronController _portraitOwner;
+        private Texture _portraitTexture;
         [SerializeField] private Button idServeButton;
         [SerializeField] private Button idRejectButton;
         [SerializeField] private Button idCloseButton;
@@ -98,7 +101,7 @@ namespace NightShift.UI
             TMP_Text prompt, TMP_Text stationMode, GameObject toastRoot, TMP_Text toastText,
             Image glitchOverlay, Image fadeOverlay,
             GameObject gauge, TMP_Text gaugeLabel, Image gaugeFill, RectTransform sweetRect,
-            Image portraitSwatch, Image outfitSwatch, TMP_Text idFields, TMP_Text idSeal,
+            RawImage portrait, TMP_Text idLabels, TMP_Text idValues, TMP_Text idSeal, TMP_Text idSeen,
             Button idServe, Button idReject, Button idClose,
             TMP_Text notesBody, Button notesClose,
             Slider music, Slider sfx, Button resume, Button pRestart, Button pTitle,
@@ -131,10 +134,11 @@ namespace NightShift.UI
             gaugeLabelText = gaugeLabel;
             gaugeFillImage = gaugeFill;
             gaugeSweetSpotRect = sweetRect;
-            idPortraitSwatch = portraitSwatch;
-            idOutfitSwatch = outfitSwatch;
-            idFieldsText = idFields;
+            idPortraitImage = portrait;
+            idLabelsText = idLabels;
+            idValuesText = idValues;
             idSealStampText = idSeal;
+            idSeenText = idSeen;
             idServeButton = idServe;
             idRejectButton = idReject;
             idCloseButton = idClose;
@@ -494,24 +498,39 @@ namespace NightShift.UI
                 if (open)
                 {
                     GeneratedIdCard c = gm.ActivePatron.Encounter.IdCard;
-                    if (idPortraitSwatch != null) idPortraitSwatch.color = c.PortraitTone;
-                    if (idOutfitSwatch != null) idOutfitSwatch.color = c.OutfitTone;
-                    if (idFieldsText != null)
+
+                    // Real photo: rendered once per patron from the look the card CLAIMS
+                    if (_portraitOwner != gm.ActivePatron)
                     {
-                        idFieldsText.text =
-                            $"<b>NAME:</b>  {c.FullName}\n" +
-                            $"<b>ID:</b>    {c.IdNumber}\n" +
-                            $"<b>DOB:</b>   {c.BirthYear}  ({c.ListedAge}y)\n" +
-                            $"<b>EXP:</b>   {c.ExpiryText}\n" +
-                            $"<b>ZONE:</b>  {c.District}\n" +
-                            $"<b>LOOK:</b>  {c.ListedFeature}";
+                        if (_portraitTexture != null) Destroy(_portraitTexture);
+                        _portraitTexture = PatronPortraitRenderer.Render(gm.ActivePatron.Encounter, gm.PatronBodyPrefab);
+                        _portraitOwner = gm.ActivePatron;
+                    }
+                    if (idPortraitImage != null) idPortraitImage.texture = _portraitTexture;
+
+                    if (idLabelsText != null)
+                    {
+                        idLabelsText.text = "NAME\nID NO\nBORN\nEXP\nLOOK";
+                    }
+                    if (idValuesText != null)
+                    {
+                        idValuesText.text =
+                            $"{c.FullName}\n" +
+                            $"{c.IdNumber}\n" +
+                            $"{c.BirthYear}\n" +
+                            $"{c.ExpiryText}\n" +
+                            $"{c.ListedFeature}";
                     }
                     if (idSealStampText != null)
                     {
+                        idSealStampText.text = $"[ {c.SealText} ]";
+                    }
+                    if (idSeenText != null)
+                    {
                         string guestbook = gm.VisitedHumansTonight.Count > 0
-                            ? string.Join(", ", gm.VisitedHumansTonight)
-                            : "None";
-                        idSealStampText.text = $"[ {c.SealText} ]\n<size=13><color=#4A3426>SEEN: {guestbook}</color></size>";
+                            ? string.Join("  •  ", gm.VisitedHumansTonight)
+                            : "nobody yet";
+                        idSeenText.text = $"SEEN TONIGHT:  {guestbook}";
                     }
                 }
             }

@@ -138,13 +138,6 @@ namespace NightShift.Patrons
             "CROSSROAD OFFICAL"
         };
 
-        private static readonly string[] FakeDistricts =
-        {
-            "Hollow Null",
-            "Sector -0",
-            "Unmapped Rift"
-        };
-
         /// <summary>Chance that a Mimic with an ID anomaly ALSO shows a bodily flaw (an extra hint, not required).</summary>
         public const float BonusPhysicalTellChance = 0.40f;
 
@@ -233,12 +226,13 @@ namespace NightShift.Patrons
                 ExpiryText = $"{expMonth:00}/{expYear}",
                 District = arch.ValidDistrict,
                 SealText = OfficialSealText,
-                ListedFeature = $"{AccessoryToLabel(arch.ExpectedAccessory)} / {arch.OutfitLabel}",
+                ListedFeature = AccessoryToLabel(arch.ExpectedAccessory),
                 PortraitTone = arch.SkinColor,
                 OutfitTone = arch.OutfitPrimary
             };
 
             PatronAccessory actual3DAcc = arch.ExpectedAccessory;
+            PatronArchetype actualLook = arch;
             PhysicalTell physicalTell = PhysicalTell.None;
             AnomalyType anomaly = AnomalyType.None;
             string explanation = "Valid Human Transit ID";
@@ -264,59 +258,49 @@ namespace NightShift.Patrons
                         break;
 
                     case AnomalyType.ExpiredOrInvalidDate:
-                        if (Random.value < 0.65f)
-                        {
-                            int oldYear = Random.Range(2022, 2026);
-                            int m = Random.Range(1, 12);
-                            card.ExpiryText = $"{m:00}/{oldYear}";
-                            explanation = $"Expired ID ({card.ExpiryText} is before 12/2026)";
-                        }
-                        else
-                        {
-                            int impossibleM = Random.Range(13, 20);
-                            card.ExpiryText = $"{impossibleM:00}/2028";
-                            explanation = $"Impossible expiry month ({card.ExpiryText})";
-                        }
+                    {
+                        // One rule only: EXP must be 12/2026 or later. Expired cards are 1-4 years old.
+                        int oldYear = Random.Range(2022, 2026);
+                        int m = Random.Range(1, 13);
+                        card.ExpiryText = $"{m:00}/{oldYear}";
+                        explanation = $"Expired ID ({card.ExpiryText} is before 12/2026)";
                         break;
+                    }
 
                     case AnomalyType.CorruptedIdFormat:
-                        int mode = Random.Range(0, 3);
-                        if (mode == 0)
-                        {
-                            card.IdNumber = $"MK-{digits}-{surnameInitial}";
-                            explanation = $"Invalid prefix in ID ({card.IdNumber}, expected CR-)";
-                        }
-                        else if (mode == 1)
-                        {
-                            char wrongLetter = surnameInitial == 'X' ? 'Z' : 'X';
-                            card.IdNumber = $"CR-{digits}-{wrongLetter}";
-                            explanation = $"Checksum letter '{wrongLetter}' doesn't match surname '{arch.Surname}'";
-                        }
-                        else
-                        {
-                            card.IdNumber = $"CR-{Random.Range(10, 99)}A9-{surnameInitial}";
-                            explanation = $"Corrupted non-digit serial ({card.IdNumber})";
-                        }
+                    {
+                        // One rule only: the number must start with CR-
+                        string[] badPrefixes = { "MK-", "XR-", "CP-", "RC-" };
+                        card.IdNumber = $"{badPrefixes[Random.Range(0, badPrefixes.Length)]}{digits}-{surnameInitial}";
+                        explanation = $"Wrong ID prefix ({card.IdNumber}, must start with CR-)";
                         break;
+                    }
 
                     case AnomalyType.ForgedOfficialSeal:
                         card.SealText = ForgedSeals[Random.Range(0, ForgedSeals.Length)];
                         explanation = $"Forged seal ('{card.SealText}')";
                         break;
 
-                    case AnomalyType.AgeOrDistrictContradiction:
-                        if (Random.value < 0.55f)
+                    case AnomalyType.PhotoMismatch:
+                    {
+                        // The card (and its photo) is a real human's; the thing at the counter wears a different face.
+                        // Prefer a donor whose hair COLOUR differs too, so the lie is obvious at a glance
+                        PatronArchetype donor = null;
+                        int start = Random.Range(0, Archetypes.Length);
+                        for (int k = 0; k < Archetypes.Length; k++)
                         {
-                            int badAge = validAge + (Random.value < 0.5f ? 17 : -14);
-                            card.ListedAge = Mathf.Max(16, badAge);
-                            explanation = $"DOB {card.BirthYear} contradicts listed Age {card.ListedAge} in 2026";
+                            PatronArchetype cand = Archetypes[(start + k) % Archetypes.Length];
+                            if (cand == arch) continue;
+                            if (cand.HairColor != arch.HairColor) { donor = cand; break; }
+                            if (donor == null) donor = cand;
                         }
-                        else
-                        {
-                            card.District = FakeDistricts[Random.Range(0, FakeDistricts.Length)];
-                            explanation = $"Non-existent district ('{card.District}')";
-                        }
+                        actualLook = arch.Clone();
+                        actualLook.HairStyle = donor.HairStyle != arch.HairStyle ? donor.HairStyle : (PatronHairStyle)(((int)arch.HairStyle + 1) % 6);
+                        actualLook.HairColor = donor.HairColor;
+                        if (donor.SkinColor != arch.SkinColor && Random.value < 0.6f) actualLook.SkinColor = donor.SkinColor;
+                        explanation = "Face does not match the ID photo (different hair / skin)";
                         break;
+                    }
 
                     case AnomalyType.AppearanceMismatch:
                         // Card states expected accessory, but the 3D mimic standing at the counter lacks or swaps it
@@ -342,6 +326,7 @@ namespace NightShift.Patrons
             return new ActivePatronEncounter
             {
                 Archetype = arch,
+                ActualAppearance = actualLook,
                 IsMimic = isMimic,
                 Anomaly = anomaly,
                 AnomalyExplanation = explanation,
@@ -368,7 +353,7 @@ namespace NightShift.Patrons
                 ExpiryText = isMimic ? "04/2023" : "08/2029",
                 District = arch.ValidDistrict,
                 SealText = isMimic ? "CROSSROADS BURAEU" : OfficialSealText,
-                ListedFeature = $"{AccessoryToLabel(arch.ExpectedAccessory)} / {arch.OutfitLabel}",
+                ListedFeature = AccessoryToLabel(arch.ExpectedAccessory),
                 PortraitTone = arch.SkinColor,
                 OutfitTone = arch.OutfitPrimary
             };
@@ -380,6 +365,7 @@ namespace NightShift.Patrons
             return new ActivePatronEncounter
             {
                 Archetype = arch,
+                ActualAppearance = arch,
                 IsMimic = isMimic,
                 Anomaly = isMimic ? AnomalyType.ExpiredOrInvalidDate : AnomalyType.None,
                 AnomalyExplanation = isMimic ? "Expired ID (04/2023) & Forged Seal ('CROSSROADS BURAEU')" : "Valid Human Transit ID",

@@ -1161,6 +1161,27 @@ namespace NightShift.Editor
 
         // ─── Game Shell & HUD Canvas (Palette-Disciplined) ───────────────────────
 
+        /// <summary>
+        /// Rebuilds ONLY the HUD canvas in the open scene (keeps every hand-placed object). Use after HUD layout changes.
+        /// </summary>
+        [MenuItem("Night Shift/Rebuild HUD Canvas Only")]
+        public static void RebuildHudCanvasOnly()
+        {
+            _whiteSprite = EnsureWhiteUiSprite();
+            _courierFontAsset = EnsureCustomTmpFont("Assets/Fonts/CourierPrime-Bold.ttf", DataFolder + "/NightShiftCourier_SDF.asset", 72, 7);
+            _typewriterFontAsset = EnsureCustomTmpFont("Assets/Fonts/SpecialElite-Regular.ttf", DataFolder + "/NightShiftTypewriter_SDF.asset", 72, 7);
+
+            GameObject old = GameObject.Find("NightShiftCanvas");
+            if (old != null) Undo.DestroyObjectImmediate(old);
+
+            BuildHudCanvas();
+
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[NightShift] HUD canvas rebuilt and scene saved.");
+        }
+
         private static void BuildHudCanvas()
         {
             var canvasGo = new GameObject("NightShiftCanvas");
@@ -1181,14 +1202,16 @@ namespace NightShift.Editor
             GameObject gameplayHud = MakeUiPanel("GameplayHUD", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
             gameplayHud.GetComponent<Image>().enabled = false;
 
-            // Top-Left Floating VHS-Style Stats (transparent backdrop, crisp outlined typography)
+            // Top-Left Status Strip: CLOCK | COINS | REP | BREACH in one aligned row
             GameObject topBar = MakeUiPanel("TopStatusCard", gameplayHud.transform,
-                new Vector2(0.02f, 0.90f), new Vector2(0.24f, 0.975f), Vector2.zero, Vector2.zero, Color.clear);
-            topBar.GetComponent<Image>().enabled = false;
-            TMP_Text clockTxt  = MakeTmp("ClockText", topBar.transform, "18:00", 28, CafePalette.AccentAmber, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.48f), new Vector2(0.45f, 1f), useTypewriterFont: true);
-            TMP_Text coinsTxt  = MakeTmp("CoinsText", topBar.transform, "0 / 250c", 21, CafePalette.UiTextCream, TextAlignmentOptions.MidlineRight, new Vector2(0.45f, 0.48f), new Vector2(1f, 1f), useTypewriterFont: true);
-            TMP_Text repTxt    = MakeTmp("RepText", topBar.transform, "REP 5/5", 15, CafePalette.UiTextMuted, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0f), new Vector2(0.48f, 0.46f));
-            TMP_Text breachTxt = MakeTmp("BreachText", topBar.transform, "BREACH 0/3", 15, CafePalette.UiTextMuted, TextAlignmentOptions.MidlineRight, new Vector2(0.48f, 0f), new Vector2(1f, 0.46f));
+                new Vector2(0.02f, 0.925f), new Vector2(0.34f, 0.975f), Vector2.zero, Vector2.zero, new Color(0.04f, 0.04f, 0.05f, 0.65f));
+            TMP_Text clockTxt  = MakeTmp("ClockText", topBar.transform, "18:00", 24, CafePalette.AccentAmber, TextAlignmentOptions.MidlineLeft, new Vector2(0.03f, 0f), new Vector2(0.24f, 1f), useTypewriterFont: true);
+            MakeUiPanel("TopDivider1", topBar.transform, new Vector2(0.25f, 0.2f), new Vector2(0.253f, 0.8f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
+            TMP_Text coinsTxt  = MakeTmp("CoinsText", topBar.transform, "0 / 250c", 18, CafePalette.UiTextCream, TextAlignmentOptions.Midline, new Vector2(0.26f, 0f), new Vector2(0.52f, 1f), useTypewriterFont: true);
+            MakeUiPanel("TopDivider2", topBar.transform, new Vector2(0.53f, 0.2f), new Vector2(0.533f, 0.8f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
+            TMP_Text repTxt    = MakeTmp("RepText", topBar.transform, "REP 5/5", 15, CafePalette.UiTextMuted, TextAlignmentOptions.Midline, new Vector2(0.54f, 0f), new Vector2(0.75f, 1f));
+            MakeUiPanel("TopDivider3", topBar.transform, new Vector2(0.76f, 0.2f), new Vector2(0.763f, 0.8f), Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
+            TMP_Text breachTxt = MakeTmp("BreachText", topBar.transform, "BREACH 0/3", 15, CafePalette.UiTextMuted, TextAlignmentOptions.Midline, new Vector2(0.77f, 0f), new Vector2(0.99f, 1f));
 
             // Top-Right Held-Cup Chip (hidden when empty)
             GameObject heldCupPill = MakeUiPanel("HeldCupPill", gameplayHud.transform,
@@ -1251,25 +1274,48 @@ namespace NightShift.Editor
             TMP_Text stationModeTxt = MakeTmp("StationModeText", botBar.transform, "", 14, CafePalette.UiTextMuted, TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0f), new Vector2(0.95f, 1f));
             botBar.SetActive(false);
 
-            // 2. Physical Paper ID Card (Papers, Please style — thin trim, no cluttered rule box)
+            // 2. Physical Paper ID Card: photo + five aligned fields + seal + guestbook. Every rule is printed on the card.
             GameObject idPanel = MakeUiPanel("IdInspectionOverlay", root,
-                new Vector2(0.03f, 0.18f), new Vector2(0.37f, 0.82f), Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.05f, 0.88f), raycastTarget: true);
+                new Vector2(0.03f, 0.14f), new Vector2(0.40f, 0.86f), Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.05f, 0.88f), raycastTarget: true);
             GameObject cardBody = MakeUiPanel("CardPaperSurface", idPanel.transform,
                 new Vector2(0.02f, 0.14f), new Vector2(0.98f, 0.98f), Vector2.zero, Vector2.zero, CafePalette.IdCardPaper);
+
             GameObject cardHdr = MakeUiPanel("CardHeaderBand", cardBody.transform,
-                new Vector2(0f, 0.84f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero, CafePalette.IdCardHeader);
-            MakeTmp("CardHeaderTitle", cardHdr.transform, "CROSSROADS ID  •  12/2026", 18, CafePalette.UiTextCream, TextAlignmentOptions.Center, new Vector2(0.03f, 0f), new Vector2(0.97f, 1f), useTypewriterFont: true);
+                new Vector2(0f, 0.88f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero, CafePalette.IdCardHeader);
+            MakeTmp("CardHeaderTitle", cardHdr.transform, "CROSSROADS TRANSIT ID", 19, CafePalette.UiTextCream, TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0f), new Vector2(0.70f, 1f), withOutline: false, useTypewriterFont: true);
+            MakeTmp("CardHeaderDate", cardHdr.transform, "ISSUED  12/2026", 14, CafePalette.UiTextMuted, TextAlignmentOptions.MidlineRight, new Vector2(0.55f, 0f), new Vector2(0.95f, 1f), withOutline: false, useTypewriterFont: true);
+
+            GameObject ruleStrip = MakeUiPanel("CardRuleStrip", cardBody.transform,
+                new Vector2(0f, 0.795f), new Vector2(1f, 0.88f), Vector2.zero, Vector2.zero, CafePalette.Hex("#E3D5BB"));
+            MakeTmp("CardRuleText", ruleStrip.transform,
+                "VALID:  CR- prefix  \u2022  EXP 12/2026+  \u2022  seal CROSSROADS OFFICIAL  \u2022  photo/LOOK match",
+                12, CafePalette.Hex("#5A4636"), TextAlignmentOptions.Midline, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f), withOutline: false);
 
             GameObject portraitFrame = MakeUiPanel("PortraitFrame", cardBody.transform,
-                new Vector2(0.04f, 0.28f), new Vector2(0.29f, 0.78f), Vector2.zero, Vector2.zero, CafePalette.IdCardHeader);
-            Image outfitSwatch = MakeUiPanel("PortraitOutfit", portraitFrame.transform, new Vector2(0.12f, 0.05f), new Vector2(0.88f, 0.40f), Vector2.zero, Vector2.zero, CafePalette.OutfitSage).GetComponent<Image>();
-            Image portraitSwatch = MakeUiPanel("PortraitHead", portraitFrame.transform, new Vector2(0.25f, 0.38f), new Vector2(0.75f, 0.80f), Vector2.zero, Vector2.zero, CafePalette.SkinWarmLight).GetComponent<Image>();
-            MakeUiPanel("PortraitHairCap", portraitFrame.transform, new Vector2(0.22f, 0.74f), new Vector2(0.78f, 0.90f), Vector2.zero, Vector2.zero, CafePalette.HairEspresso);
-            MakeUiPanel("PortraitEyeL", portraitFrame.transform, new Vector2(0.34f, 0.57f), new Vector2(0.43f, 0.64f), Vector2.zero, Vector2.zero, CafePalette.IdCardInk);
-            MakeUiPanel("PortraitEyeR", portraitFrame.transform, new Vector2(0.57f, 0.57f), new Vector2(0.66f, 0.64f), Vector2.zero, Vector2.zero, CafePalette.IdCardInk);
+                new Vector2(0.05f, 0.30f), new Vector2(0.40f, 0.77f), Vector2.zero, Vector2.zero, CafePalette.IdCardHeader);
+            var portraitGo = new GameObject("PortraitPhoto", typeof(RectTransform), typeof(RawImage));
+            portraitGo.transform.SetParent(portraitFrame.transform, false);
+            RectTransform portraitRect = portraitGo.GetComponent<RectTransform>();
+            portraitRect.anchorMin = new Vector2(0.04f, 0.03f);
+            portraitRect.anchorMax = new Vector2(0.96f, 0.97f);
+            portraitRect.offsetMin = Vector2.zero;
+            portraitRect.offsetMax = Vector2.zero;
+            RawImage portraitImg = portraitGo.GetComponent<RawImage>();
+            portraitImg.color = Color.white;
+            portraitImg.raycastTarget = false;
+            MakeTmp("PortraitCaption", portraitFrame.transform, "PHOTO", 11, CafePalette.UiTextMuted, TextAlignmentOptions.Center, new Vector2(0f, -0.12f), new Vector2(1f, -0.01f), withOutline: false, useTypewriterFont: true);
 
-            TMP_Text idFieldsTxt = MakeTmp("IdFieldsText", cardBody.transform, "", 18, CafePalette.IdCardInk, TextAlignmentOptions.TopLeft, new Vector2(0.33f, 0.24f), new Vector2(0.96f, 0.80f), withOutline: false);
-            TMP_Text idSealTxt   = MakeTmp("IdSealStamp", cardBody.transform, "[ CROSSROADS OFFICIAL ]", 19, CafePalette.MachineCrimson, TextAlignmentOptions.Center, new Vector2(0.04f, 0.03f), new Vector2(0.96f, 0.22f), withOutline: false, useTypewriterFont: true);
+            TMP_Text idLabelsTxt = MakeTmp("IdLabelsText", cardBody.transform, "NAME\nID NO\nBORN\nEXP\nLOOK", 20, CafePalette.Hex("#6E5846"), TextAlignmentOptions.TopLeft, new Vector2(0.44f, 0.31f), new Vector2(0.60f, 0.77f), withOutline: false);
+            TMP_Text idValuesTxt = MakeTmp("IdValuesText", cardBody.transform, "", 20, CafePalette.IdCardInk, TextAlignmentOptions.TopLeft, new Vector2(0.61f, 0.31f), new Vector2(0.97f, 0.77f), withOutline: false);
+            idLabelsTxt.lineSpacing = 22f;
+            idValuesTxt.lineSpacing = 22f;
+            idValuesTxt.fontStyle = FontStyles.Bold;
+
+            TMP_Text idSealTxt = MakeTmp("IdSealStamp", cardBody.transform, "[ CROSSROADS OFFICIAL ]", 22, CafePalette.MachineCrimson, TextAlignmentOptions.Center, new Vector2(0.44f, 0.15f), new Vector2(0.97f, 0.29f), withOutline: false, useTypewriterFont: true);
+            idSealTxt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -3f);
+
+            MakeUiPanel("CardFooterLine", cardBody.transform, new Vector2(0.05f, 0.135f), new Vector2(0.97f, 0.138f), Vector2.zero, Vector2.zero, CafePalette.Hex("#C9B998"));
+            TMP_Text idSeenTxt = MakeTmp("IdSeenText", cardBody.transform, "SEEN TONIGHT:  nobody yet", 13, CafePalette.Hex("#5A4636"), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.04f), new Vector2(0.97f, 0.13f), withOutline: false);
 
             Button idServeBtn  = MakeMinimalButton("IdServeBtn", idPanel.transform, "SERVE [Space]", new Color(0.10f, 0.16f, 0.12f, 0.96f), CafePalette.ValidMint, new Vector2(0.02f, 0.02f), new Vector2(0.33f, 0.11f), TextAlignmentOptions.Center, 15);
             Button idRejectBtn = MakeMinimalButton("IdRejectBtn", idPanel.transform, "ALARM [R]", new Color(0.18f, 0.08f, 0.09f, 0.96f), CafePalette.AlertCrimson, new Vector2(0.35f, 0.02f), new Vector2(0.65f, 0.11f), TextAlignmentOptions.Center, 15);
@@ -1347,7 +1393,7 @@ namespace NightShift.Editor
                 promptTxt, stationModeTxt, toastRoot, toastTxt,
                 glitchImg, fadeImg,
                 gaugeRoot, gaugeLabel, gaugeFill, sweetRect,
-                portraitSwatch, outfitSwatch, idFieldsTxt, idSealTxt,
+                portraitImg, idLabelsTxt, idValuesTxt, idSealTxt, idSeenTxt,
                 idServeBtn, idRejectBtn, idCloseBtn,
                 notesBody, notesCloseBtn,
                 musicSlider, sfxSlider, resumeBtn, pRestartBtn, pTitleBtn,

@@ -357,7 +357,8 @@ namespace NightShift.Patrons
             _bodyRoot = new GameObject("BodyRoot").transform;
             _bodyRoot.SetParent(transform, false);
 
-            PatronArchetype a = enc.Archetype;
+            // The counter shows the ACTUAL look; the ID photo shows what the card claims (Archetype).
+            PatronArchetype a = enc.ActualAppearance ?? enc.Archetype;
 
             if (bodyPrefab != null)
             {

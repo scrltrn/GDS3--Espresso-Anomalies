@@ -25,14 +25,17 @@ namespace NightShift.Patrons
         GoldEarrings = 7
     }
 
+    /// <summary>
+    /// Every anomaly is something the player can SEE on screen: no memorised district lists, no age arithmetic.
+    /// </summary>
     public enum AnomalyType
     {
         None = 0,
-        ExpiredOrInvalidDate = 1,
-        CorruptedIdFormat = 2,
-        ForgedOfficialSeal = 3,
-        AgeOrDistrictContradiction = 4,
-        AppearanceMismatch = 5,
+        ExpiredOrInvalidDate = 1,   // EXP is before 12/2026
+        CorruptedIdFormat = 2,      // ID number does not start with "CR-"
+        ForgedOfficialSeal = 3,     // seal text is misspelled / wrong
+        PhotoMismatch = 4,          // the ID photo shows a different hair / skin than the patron at the counter
+        AppearanceMismatch = 5,     // listed accessory is missing on the 3D patron
         DuplicateVisitor = 6,
         /// <summary>ID is perfectly clean; the only tell is the body itself (see <see cref="PhysicalTell"/>).</summary>
         PhysicalDeformity = 7
@@ -68,6 +71,8 @@ namespace NightShift.Patrons
         public Color OutfitPrimary;
         public Color OutfitSecondary;
         public Color HairColor;
+
+        public PatronArchetype Clone() => (PatronArchetype)MemberwiseClone();
     }
 
     [System.Serializable]
@@ -88,7 +93,10 @@ namespace NightShift.Patrons
     [System.Serializable]
     public class ActivePatronEncounter
     {
+        /// <summary>Who the ID card claims this is. The ID photo is rendered from this look.</summary>
         public PatronArchetype Archetype;
+        /// <summary>How the patron at the counter actually looks. Same as Archetype unless the Mimic's photo lies.</summary>
+        public PatronArchetype ActualAppearance;
         public bool IsMimic;
         public AnomalyType Anomaly;
         public string AnomalyExplanation;
