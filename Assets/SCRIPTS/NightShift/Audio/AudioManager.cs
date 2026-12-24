@@ -1,11 +1,16 @@
 // AI-assisted: written with Claude Code / Gemini and reviewed, tested and edited by Team Triple T. See Docs/AI_PROMPT_LOG.md
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace NightShift.Audio
 {
     /// <summary>
-    /// Manages all 23 GDD audio cues, layered time-of-night ambience, pitch-driven milk steaming,
+    /// Manages all 25 GDD audio cues, layered time-of-night ambience, pitch-driven milk steaming,
     /// extraction sputtering cues, and synthesized PCM fallbacks when a SoundBankSO slot is empty.
+    /// Routing: every AudioSource goes to the Music, SFX or Ambience group of the SoundBank's mixer.
+    /// Spatial: world sounds (footsteps, door bell, brewing loops, cup slide, finger tapping, neon) play
+    /// as 3D mono at their object; music, ambience beds and UI stay 2D.
     /// </summary>
     public class AudioManager : MonoBehaviour
     {
@@ -14,6 +19,12 @@ namespace NightShift.Audio
         [SerializeField] private SoundBankSO soundBank;
         [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.7f;
         [Range(0f, 1f)] [SerializeField] private float sfxVolume = 0.85f;
+
+        private AudioMixerGroup _grpMusic, _grpSfx, _grpAmbience;
+        private readonly List<AudioSource> _spatialPool = new List<AudioSource>();
+        private const int SpatialPoolSize = 8;
+        private const float SpatialMinDistance = 0.7f;
+        private const float SpatialMaxDistance = 14f;
 
         private AudioSource _musicSource;
         private AudioSource _rainSource;
@@ -39,21 +50,23 @@ namespace NightShift.Audio
         /// <summary>Mutes music and ambience instantly (the silence before a scare). Cleared by the next shift start.</summary>
         public void SetScareSilence(bool on) => _scareSilence = on;
 
-        /// <summary>Short, quiet wrongness cue when a Mimic's answer slips: a detuned tone under a crackle.</summary>
-        public void PlayUncannyTell() => PlayOneShot(null, _fbUncanny, 0.62f, Random.Range(0.94f, 1.0f));
+        /// <summary>#24 Short, quiet wrongness cue when a Mimic's answer slips: a detuned tone under a crackle.</summary>
+        public void PlayUncannyTell() => PlayOneShot(soundBank?.UncannyTell, _fbUncanny, 0.62f, Random.Range(0.94f, 1.0f));
 
-        /// <summary>The jumpscare hit. Plays on its own source at full volume (ignores the SFX slider on purpose).</summary>
+        /// <summary>#25 The jumpscare hit. Plays on its own source at full volume (ignores the SFX slider on purpose).</summary>
         public void PlayJumpscare()
         {
-            if (_fbScare == null) return;
+            AudioClip clip = Pick(soundBank?.JumpscareSting, _fbScare);
+            if (clip == null) return;
             if (_scareSource == null)
             {
                 _scareSource = CreateLoopSource("SFX_Scare", false);
                 _scareSource.spatialBlend = 0f;
+                _scareSource.outputAudioMixerGroup = _grpSfx;
             }
             _scareSource.volume = 1f;
             _scareSource.pitch = 1f;
-            _scareSource.PlayOneShot(_fbScare, 1f);
+            _scareSource.PlayOneShot(clip, 1f);
         }
 
         private float _droneTargetBlend;
@@ -74,6 +87,7 @@ namespace NightShift.Audio
             }
             Instance = this;
 
+            ResolveMixerGroups();
             BuildSources();
             GenerateFallbackClips();
             StartAmbienceAndMusic();
@@ -84,21 +98,62 @@ namespace NightShift.Audio
             soundBank = bank;
         }
 
-        private void BuildSources()
-        {
-            _musicSource      = CreateLoopSource("Music_LoFi", true);
-            _rainSource       = CreateLoopSource("Ambience_Rain", true);
-            _roomToneSource   = CreateLoopSource("Ambience_RoomTone", true);
-            _neonBuzzSource   = CreateLoopSource("Ambience_NeonBuzz", true);
-            _nightDroneSource = CreateLoopSource("Ambience_NightDrone", true);
+        // ─── Mixer routing ───────────────────────────────────────────────────────
 
-            _grinderSource    = CreateLoopSource("Loop_Grinder", true);
-            _extractionSource = CreateLoopSource("Loop_Extraction", true);
-            _steamSource      = CreateLoopSource("Loop_SteamWand", true);
-            _oneShotSource    = CreateLoopSource("SFX_OneShots", false);
+        private void ResolveMixerGroups()
+        {
+            AudioMixer mixer = soundBank != null ? soundBank.Mixer : null;
+            if (mixer == null) mixer = Resources.Load<AudioMixer>("NightShiftMixer");
+            if (mixer == null)
+            {
+                Debug.LogWarning("[AudioManager] No AudioMixer assigned on the SoundBank; sources play unrouted.");
+                return;
+            }
+            _grpMusic    = FirstGroup(mixer, "Music");
+            _grpSfx      = FirstGroup(mixer, "SFX");
+            _grpAmbience = FirstGroup(mixer, "Ambience");
         }
 
-        private AudioSource CreateLoopSource(string childName, bool loop)
+        private static AudioMixerGroup FirstGroup(AudioMixer mixer, string name)
+        {
+            AudioMixerGroup[] groups = mixer.FindMatchingGroups(name);
+            if (groups == null || groups.Length == 0)
+            {
+                Debug.LogWarning($"[AudioManager] Mixer group '{name}' not found.");
+                return null;
+            }
+            return groups[0];
+        }
+
+        private void BuildSources()
+        {
+            _musicSource      = CreateLoopSource("Music_LoFi", true, _grpMusic);
+            _rainSource       = CreateLoopSource("Ambience_Rain", true, _grpAmbience);
+            _roomToneSource   = CreateLoopSource("Ambience_RoomTone", true, _grpAmbience);
+            _neonBuzzSource   = CreateLoopSource("Ambience_NeonBuzz", true, _grpAmbience);
+            _nightDroneSource = CreateLoopSource("Ambience_NightDrone", true, _grpAmbience);
+
+            // Brewing loops are world sounds: 3D mono, re-parented to the station that uses them.
+            _grinderSource    = CreateLoopSource("Loop_Grinder", true, _grpSfx);
+            _extractionSource = CreateLoopSource("Loop_Extraction", true, _grpSfx);
+            _steamSource      = CreateLoopSource("Loop_SteamWand", true, _grpSfx);
+            MakeSpatial(_grinderSource);
+            MakeSpatial(_extractionSource);
+            MakeSpatial(_steamSource);
+
+            _oneShotSource    = CreateLoopSource("SFX_OneShots_2D", false, _grpSfx);
+
+            for (int i = 0; i < SpatialPoolSize; i++)
+            {
+                var src = CreateLoopSource($"SFX_3D_{i}", false, _grpSfx);
+                MakeSpatial(src);
+                _spatialPool.Add(src);
+            }
+        }
+
+        private AudioSource CreateLoopSource(string childName, bool loop) => CreateLoopSource(childName, loop, _grpSfx);
+
+        private AudioSource CreateLoopSource(string childName, bool loop, AudioMixerGroup group)
         {
             var go = new GameObject(childName);
             go.transform.SetParent(transform, false);
@@ -106,7 +161,64 @@ namespace NightShift.Audio
             src.playOnAwake = false;
             src.loop = loop;
             src.spatialBlend = 0f;
+            src.outputAudioMixerGroup = group;
             return src;
+        }
+
+        private static void MakeSpatial(AudioSource src)
+        {
+            src.spatialBlend = 1f;
+            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.minDistance = SpatialMinDistance;
+            src.maxDistance = SpatialMaxDistance;
+            src.dopplerLevel = 0f;
+            src.spread = 20f;
+        }
+
+        /// <summary>Parents a brewing loop source to the station that drives it so it plays from the machine.</summary>
+        private static void Anchor(AudioSource src, Transform anchor)
+        {
+            if (src == null || anchor == null || src.transform.parent == anchor) return;
+            src.transform.SetParent(anchor, false);
+            src.transform.localPosition = Vector3.zero;
+        }
+
+        /// <summary>#3 Neon buzz plays from the sign itself (3D). Called by CafeAtmosphereController.</summary>
+        public void AttachNeonBuzz(Transform neonSign)
+        {
+            if (_neonBuzzSource == null || neonSign == null) return;
+            Anchor(_neonBuzzSource, neonSign);
+            MakeSpatial(_neonBuzzSource);
+            _neonBuzzSource.minDistance = 1.2f;
+            _neonBuzzSource.maxDistance = 9f;
+        }
+
+        private AudioSource GetSpatialSource()
+        {
+            foreach (var s in _spatialPool) if (!s.isPlaying) return s;
+            return _spatialPool.Count > 0 ? _spatialPool[Random.Range(0, _spatialPool.Count)] : null;
+        }
+
+        private void PlayOneShotAt(AudioClip custom, AudioClip fallback, float volumeScale, float pitch, Vector3 worldPos)
+        {
+            AudioClip clip = Pick(custom, fallback);
+            if (clip == null) return;
+            AudioSource src = GetSpatialSource();
+            if (src == null) { PlayOneShot(custom, fallback, volumeScale, pitch); return; }
+            src.transform.position = worldPos;
+            src.pitch = pitch;
+            src.volume = sfxVolume;
+            src.PlayOneShot(clip, Mathf.Clamp01(volumeScale));
+        }
+
+        private static AudioClip PickVariation(AudioClip[] variations, AudioClip single)
+        {
+            if (variations != null && variations.Length > 0)
+            {
+                AudioClip c = variations[Random.Range(0, variations.Length)];
+                if (c != null) return c;
+            }
+            return single;
         }
 
         private void StartAmbienceAndMusic()
@@ -211,9 +323,10 @@ namespace NightShift.Audio
 
         // ─── Continuous Brewing Loops (#9, #11, #12) ─────────────────────────────
 
-        public void SetGrinderLoop(bool active)
+        public void SetGrinderLoop(bool active, Transform anchor = null)
         {
             if (_grinderSource == null) return;
+            Anchor(_grinderSource, anchor);
             _grinderSource.volume = sfxVolume * 0.55f;
             if (active && !_grinderSource.isPlaying) _grinderSource.Play();
             else if (!active && _grinderSource.isPlaying) _grinderSource.Stop();
@@ -222,9 +335,10 @@ namespace NightShift.Audio
         /// <summary>
         /// #11 Espresso extraction: pump (0..0.2), smooth pour (0.2..0.88), sputtering near burning (>0.88).
         /// </summary>
-        public void SetExtractionLoop(bool active, float extractionProgress)
+        public void SetExtractionLoop(bool active, float extractionProgress, Transform anchor = null)
         {
             if (_extractionSource == null) return;
+            Anchor(_extractionSource, anchor);
             if (!active)
             {
                 if (_extractionSource.isPlaying) _extractionSource.Stop();
@@ -255,9 +369,10 @@ namespace NightShift.Audio
         /// <summary>
         /// #12 Milk steam wand: pitch rises smoothly as milk heats (0 = cold 20C, ~0.68 = sweet spot 65C, 1 = scalding 95C).
         /// </summary>
-        public void SetSteamLoop(bool active, float normalizedTemp)
+        public void SetSteamLoop(bool active, float normalizedTemp, Transform anchor = null)
         {
             if (_steamSource == null) return;
+            Anchor(_steamSource, anchor);
             if (!active)
             {
                 if (_steamSource.isPlaying) _steamSource.Stop();
@@ -278,19 +393,28 @@ namespace NightShift.Audio
 
         // ─── One-Shot Triggers (#6 - #8, #10, #13 - #23) ─────────────────────────
 
+        // 2D versions (UI / no known position)
         public void PlayDoorBell()       => PlayOneShot(soundBank?.DoorBell, _fbBell, 0.78f, 1f);
-        public void PlayFootstep()       => PlayOneShot(soundBank?.PatronFootsteps, _fbStep, 0.58f, Random.Range(0.92f, 1.08f));
+        public void PlayFootstep()       => PlayOneShot(PickVariation(soundBank?.PatronFootstepVariations, soundBank?.PatronFootsteps), _fbStep, 0.58f, Random.Range(0.92f, 1.08f));
         public void PlayStationSwitch()  => PlayOneShot(soundBank?.StationSwitch, _fbSwitch, 0.45f, Random.Range(0.96f, 1.04f));
         public void PlayTamp()           => PlayOneShot(soundBank?.Tamp, _fbTamp, 0.70f, Random.Range(0.95f, 1.05f));
         public void PlayCupSlide()       => PlayOneShot(soundBank?.CupSlidesOnCounter, _fbCupSlide, 0.65f, 1f);
+        public void PlayFingerTap()      => PlayOneShot(soundBank?.ImpatientFingerTapping, _fbFingerTap, 0.48f, Random.Range(0.95f, 1.12f));
+
+        // 3D versions: world sounds play from where they happen (door, patron, machine, counter)
+        public void PlayDoorBell(Vector3 at)   => PlayOneShotAt(soundBank?.DoorBell, _fbBell, 0.85f, 1f, at);
+        public void PlayFootstep(Vector3 at)   => PlayOneShotAt(PickVariation(soundBank?.PatronFootstepVariations, soundBank?.PatronFootsteps), _fbStep, 0.70f, Random.Range(0.92f, 1.08f), at);
+        public void PlayTamp(Vector3 at)       => PlayOneShotAt(soundBank?.Tamp, _fbTamp, 0.75f, Random.Range(0.95f, 1.05f), at);
+        public void PlayCupSlide(Vector3 at)   => PlayOneShotAt(soundBank?.CupSlidesOnCounter, _fbCupSlide, 0.70f, Random.Range(0.97f, 1.03f), at);
+        public void PlayFingerTap(Vector3 at)  => PlayOneShotAt(soundBank?.ImpatientFingerTapping, _fbFingerTap, 0.55f, Random.Range(0.95f, 1.12f), at);
 
         public void PlayCoinsAndTip(bool perfectTip)
         {
-            PlayOneShot(soundBank?.CoinsAndTip, _fbCoins, 0.80f, perfectTip ? 1.14f : 1.0f);
+            AudioClip clip = PickVariation(soundBank?.CoinVariations, soundBank?.CoinsAndTip);
+            PlayOneShot(clip, _fbCoins, 0.80f, perfectTip ? 1.14f : Random.Range(0.97f, 1.03f));
         }
 
         public void PlayIdClipboard()    => PlayOneShot(soundBank?.IdCardAndClipboard, _fbClipboard, 0.62f, Random.Range(0.96f, 1.05f));
-        public void PlayFingerTap()      => PlayOneShot(soundBank?.ImpatientFingerTapping, _fbFingerTap, 0.48f, Random.Range(0.95f, 1.12f));
         public void PlaySecurityAlarm()  => PlayOneShot(soundBank?.SecurityAlarm, _fbAlarm, 0.85f, 1f);
         public void PlayMimicReveal()    => PlayOneShot(soundBank?.MimicRevealStinger, _fbMimicReveal, 0.92f, 1f);
         public void PlayMimicAttack()    => PlayOneShot(soundBank?.MimicAttackGlitch, _fbMimicAttack, 1.0f, 1f);

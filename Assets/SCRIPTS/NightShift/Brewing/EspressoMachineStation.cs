@@ -117,7 +117,7 @@ namespace NightShift.Brewing
                 _shotProgress += Time.deltaTime / Mathf.Max(0.5f, extractionFullDuration);
                 if (AudioManager.Instance != null)
                 {
-                    AudioManager.Instance.SetExtractionLoop(true, _shotProgress);
+                    AudioManager.Instance.SetExtractionLoop(true, _shotProgress, transform);
                 }
 
                 // Visual sputter pulse on stream near burning
@@ -200,7 +200,7 @@ namespace NightShift.Brewing
                         {
                             tamperVisual.localPosition = _tamperRestPos + new Vector3(0f, -0.055f, 0f);
                         }
-                        if (AudioManager.Instance != null) AudioManager.Instance.PlayTamp();
+                        if (AudioManager.Instance != null) AudioManager.Instance.PlayTamp(transform.position);
                         RefreshVisuals();
                     }
                     break;
@@ -210,7 +210,7 @@ namespace NightShift.Brewing
                     {
                         _shotProgress = 0f;
                         _state = EspressoMachineState.Extracting;
-                        if (AudioManager.Instance != null) AudioManager.Instance.SetExtractionLoop(true, 0f);
+                        if (AudioManager.Instance != null) AudioManager.Instance.SetExtractionLoop(true, 0f, transform);
                         RefreshVisuals();
                     }
                     else if (_state == EspressoMachineState.Extracting)
@@ -245,7 +245,7 @@ namespace NightShift.Brewing
             {
                 _state = EspressoMachineState.Grinding;
                 _grindProgress = Mathf.Clamp01(_grindProgress + deltaTime / Mathf.Max(0.3f, grindDuration));
-                if (AudioManager.Instance != null) AudioManager.Instance.SetGrinderLoop(true);
+                if (AudioManager.Instance != null) AudioManager.Instance.SetGrinderLoop(true, transform);
 
                 if (_grindProgress >= 1f)
                 {
@@ -257,7 +257,7 @@ namespace NightShift.Brewing
             else if (part == EspressoPartType.MilkSteamWand && _state == EspressoMachineState.SteamingMilk)
             {
                 _steamProgress = Mathf.Clamp01(_steamProgress + deltaTime / Mathf.Max(0.5f, steamFullDuration));
-                if (AudioManager.Instance != null) AudioManager.Instance.SetSteamLoop(true, _steamProgress);
+                if (AudioManager.Instance != null) AudioManager.Instance.SetSteamLoop(true, _steamProgress, transform);
 
                 if (_steamProgress >= 1f)
                 {

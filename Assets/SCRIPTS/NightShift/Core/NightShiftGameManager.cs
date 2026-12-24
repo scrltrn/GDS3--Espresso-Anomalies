@@ -505,9 +505,15 @@ namespace NightShift.Core
 
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.PlayDoorBell();
+                // #6 Door bell is a world sound: it rings at the café door (3D), not in the player's head.
+                if (_cafeDoor == null) _cafeDoor = FindFirstObjectByType<CafeDoorController>();
+                if (_cafeDoor != null) AudioManager.Instance.PlayDoorBell(_cafeDoor.transform.position + Vector3.up * 2.0f);
+                else AudioManager.Instance.PlayDoorBell();
             }
         }
+
+        private CafeDoorController _cafeDoor;
+        private ServingMatInteractable _servingMat;
 
         public void OnPatronReachedCounter(PatronController patron)
         {
@@ -635,7 +641,13 @@ namespace NightShift.Core
             BrewedCup served = player.TakeHeldCup();
             CloseAllOverlays();
             if (idClipboard != null) idClipboard.SetCardVisible(false);
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayCupSlide();
+            if (AudioManager.Instance != null)
+            {
+                // #13 Cup slide plays on the serving mat (3D).
+                if (_servingMat == null) _servingMat = FindFirstObjectByType<ServingMatInteractable>();
+                if (_servingMat != null) AudioManager.Instance.PlayCupSlide(_servingMat.transform.position);
+                else AudioManager.Instance.PlayCupSlide();
+            }
 
             ActivePatronEncounter enc = _activePatron.Encounter;
 

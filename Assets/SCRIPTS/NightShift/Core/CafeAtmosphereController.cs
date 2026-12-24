@@ -70,6 +70,13 @@ namespace NightShift.Core
             }
         }
 
+        private void Start()
+        {
+            // #3 Neon buzz is a world sound: hang the ambience source on the sign so it plays in 3D from there.
+            if (neonPointLight != null && NightShift.Audio.AudioManager.Instance != null)
+                NightShift.Audio.AudioManager.Instance.AttachNeonBuzz(neonPointLight.transform);
+        }
+
         private void Update()
         {
             // Subtle sway on Title backdrop camera (game-shell floor)

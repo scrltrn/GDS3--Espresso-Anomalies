@@ -12,28 +12,39 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80ab5e2ca53ee1a419576c872570cf82, type: 3}
   m_Name: NightShiftSoundBank
   m_EditorClassIdentifier: Assembly-CSharp::NightShift.Audio.SoundBankSO
-  UnifiedCafeAmbience: {fileID: 8300000, guid: 4070a7c9a1347a64b8951d5e2d3c68c5, type: 3}
-  RainOnWindow: {fileID: 0}
-  CafeRoomTone: {fileID: 0}
-  NeonSignBuzz: {fileID: 0}
-  LowNightDrone: {fileID: 0}
-  LofiBackgroundTrack: {fileID: 0}
-  DoorBell: {fileID: 0}
-  PatronFootsteps: {fileID: 8300000, guid: 55fb62fc2cbee974ebcd167675a2c83a, type: 3}
-  StationSwitch: {fileID: 0}
-  IdCardAndClipboard: {fileID: 0}
-  ImpatientFingerTapping: {fileID: 0}
-  CoffeeGrinder: {fileID: 0}
-  Tamp: {fileID: 0}
-  EspressoExtraction: {fileID: 0}
-  MilkSteamWand: {fileID: 8300000, guid: da236d3459663e1409a503d43b644af3, type: 3}
-  CupSlidesOnCounter: {fileID: 0}
-  CoinsAndTip: {fileID: 0}
-  SecurityAlarm: {fileID: 0}
-  MimicRevealStinger: {fileID: 0}
-  MimicAttackGlitch: {fileID: 0}
-  WrongDrinkOrRepLoss: {fileID: 0}
-  ManagementNote: {fileID: 0}
-  ButtonClick: {fileID: 0}
-  ShiftPassJingle: {fileID: 0}
-  ShiftFailJingle: {fileID: 0}
+  Mixer: {fileID: 24100000, guid: 0d56b20f6d206404f82015ed5ebc7a18, type: 2}
+  PatronFootstepVariations:
+  - {fileID: 8300000, guid: d6914f5c0058f6e4d8eb181947554d3d, type: 3}
+  - {fileID: 8300000, guid: 58a561036a268d34cbc89e71510ff1fd, type: 3}
+  - {fileID: 8300000, guid: c1f1bd4e715598846a2dd7ed0e3e7736, type: 3}
+  CoinVariations:
+  - {fileID: 8300000, guid: 450c987b5b81caf4b888f2a086dd4b53, type: 3}
+  - {fileID: 8300000, guid: 953e624421d824848a05d234da26f5bd, type: 3}
+  - {fileID: 8300000, guid: 92705ccfbfbd1ea42b6d1a38c298621e, type: 3}
+  UncannyTell: {fileID: 8300000, guid: 854bc9f89cd4c9b419acb49b5ab44c1c, type: 3}
+  JumpscareSting: {fileID: 8300000, guid: 03d6d4fd55027c6498fc231b4ca6111a, type: 3}
+  UnifiedCafeAmbience: {fileID: 0}
+  RainOnWindow: {fileID: 8300000, guid: 2772f46c03826c641b90fa1393f8ebc8, type: 3}
+  CafeRoomTone: {fileID: 8300000, guid: 39e4bffd9b91c854a88fe098e0259900, type: 3}
+  NeonSignBuzz: {fileID: 8300000, guid: c7be1a2cefe737045a08d7d794ca44f9, type: 3}
+  LowNightDrone: {fileID: 8300000, guid: bf98346b59d495f4ca15b674caf1122a, type: 3}
+  LofiBackgroundTrack: {fileID: 8300000, guid: 797a6ba7f8910a74289ac5849810b359, type: 3}
+  DoorBell: {fileID: 8300000, guid: b76bad42729bbb24c89f38037ab49af0, type: 3}
+  PatronFootsteps: {fileID: 8300000, guid: d6914f5c0058f6e4d8eb181947554d3d, type: 3}
+  StationSwitch: {fileID: 8300000, guid: b739120149115774db8f6bb9ee483b85, type: 3}
+  IdCardAndClipboard: {fileID: 8300000, guid: ca1ac183b67429e49845bcbb694c8990, type: 3}
+  ImpatientFingerTapping: {fileID: 8300000, guid: c18febb38da24174b91f4d8a100be09f, type: 3}
+  CoffeeGrinder: {fileID: 8300000, guid: c4d7ec3bed995b3488e7088827a6b297, type: 3}
+  Tamp: {fileID: 8300000, guid: 12344b7f6974a2c49b470cfa04cd4cdb, type: 3}
+  EspressoExtraction: {fileID: 8300000, guid: c03294fbf1654854b9a383bfe54f0718, type: 3}
+  MilkSteamWand: {fileID: 8300000, guid: a88c1609488390d4f915eda624b6d014, type: 3}
+  CupSlidesOnCounter: {fileID: 8300000, guid: ab47f235865a1234f9da7e7fe8643d43, type: 3}
+  CoinsAndTip: {fileID: 8300000, guid: 450c987b5b81caf4b888f2a086dd4b53, type: 3}
+  SecurityAlarm: {fileID: 8300000, guid: c94f744d8f8f3fc448cd5d103e69d88e, type: 3}
+  MimicRevealStinger: {fileID: 8300000, guid: 1be057d31845aa141abe535ec1a82cf5, type: 3}
+  MimicAttackGlitch: {fileID: 8300000, guid: 52e122c5a5234b746846166130835ab4, type: 3}
+  WrongDrinkOrRepLoss: {fileID: 8300000, guid: 039fae8c5aa98344f99a242d54efb9a5, type: 3}
+  ManagementNote: {fileID: 8300000, guid: 4556fb13b407e3649bfae113696dbf09, type: 3}
+  ButtonClick: {fileID: 8300000, guid: c8be0da2f5efb9b4aafc09d00145f7dc, type: 3}
+  ShiftPassJingle: {fileID: 8300000, guid: bc33229a76a8868459649ce406ab7134, type: 3}
+  ShiftFailJingle: {fileID: 8300000, guid: 77ffa2e6ddfdbbf4aa0f352ceee456c8, type: 3}

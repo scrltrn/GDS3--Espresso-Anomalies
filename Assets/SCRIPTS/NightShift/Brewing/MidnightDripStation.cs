@@ -69,7 +69,7 @@ namespace NightShift.Brewing
 
             _isPouring = true;
             _fillProgress = 0f;
-            if (AudioManager.Instance != null) AudioManager.Instance.SetExtractionLoop(true, 0.35f);
+            if (AudioManager.Instance != null) AudioManager.Instance.SetExtractionLoop(true, 0.35f, transform);
             RefreshVisuals();
         }
 
@@ -80,7 +80,7 @@ namespace NightShift.Brewing
             _fillProgress = Mathf.Clamp01(_fillProgress + deltaTime / Mathf.Max(0.5f, pourDuration));
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.SetExtractionLoop(true, _fillProgress > DripSweetMax ? 0.94f : 0.45f);
+                AudioManager.Instance.SetExtractionLoop(true, _fillProgress > DripSweetMax ? 0.94f : 0.45f, transform);
             }
 
             if (_fillProgress >= 1f)

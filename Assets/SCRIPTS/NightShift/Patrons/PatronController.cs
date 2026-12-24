@@ -114,7 +114,7 @@ namespace NightShift.Patrons
             if (_stepTimer <= 0f)
             {
                 _stepTimer = 0.38f;
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep();
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep(transform.position);
             }
 
             if (!_passedEntryThreshold)
@@ -154,7 +154,7 @@ namespace NightShift.Patrons
                 {
                     float urgency = 1f - (_patience / 0.25f);
                     _tapTimer = Mathf.Lerp(0.75f, 0.26f, urgency);
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayFingerTap();
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayFingerTap(transform.position + Vector3.up * 1.1f);
                     if (NightShiftGameManager.Instance != null)
                     {
                         NightShiftGameManager.Instance.NotifyPatronImpatient(this);
@@ -201,7 +201,7 @@ namespace NightShift.Patrons
             if (_stepTimer <= 0f)
             {
                 _stepTimer = 0.34f;
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep();
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayFootstep(transform.position);
             }
 
             if (!_passedExitThreshold)

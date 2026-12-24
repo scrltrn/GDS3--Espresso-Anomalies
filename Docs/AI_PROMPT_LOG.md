@@ -77,6 +77,11 @@ Format: date · member · prompt (summarised in our own words) · result · what
 - **Result:** contact sheets and audio-peak analysis to find the shots, then an ffmpeg cut list: main menu, brewing, first ID check, "Reject Mimic" menu board, Viktor's ID card and his uncanny LLM answer, the ASK dialogue, glitch flash, jumpscare, title card in the game's typewriter font. Output `NightShift_Trailer.mp4`, 1920×1080, 45 s.
 - **Checked/changed:** the recording is ours and was not altered; we reviewed every cut on a contact sheet and confirmed the jumpscare frame landed inside the clip. No AI-generated footage or audio.
 
+### 2026-12-25 · Ömer (Cerezzass) · Sound final: recordings, ElevenLabs, mixer, 3D audio
+- **Prompt:** turn the DGD725 brief into a sound plan; convert our phone recordings (Azal: footsteps, coins, kettle; Merve: door bell, cup slide, wooden tap) into 48 kHz 16-bit WAVs normalized to -1 dB with the course file naming; generate the remaining 18 sounds with ElevenLabs Sound Effects from our prompts; route every AudioSource to Music/SFX/Ambience mixer groups; make world sounds 3D mono at their object; add random clip variation; update the README sound list and credits.
+- **Result:** `Docs/SOUND_PLAN.md`; 30 WAVs in `Assets/Audio/` (6 own recordings, 1 Freesound, 18 ElevenLabs, plus variations); `AudioManager.cs` mixer routing, 3D one-shot pool and anchored brewing loops; `SoundBankSO` mixer + variation arrays; editor menu *Night Shift → Wire Sound Bank From Assets-Audio*; README sections 7 and 8 rewritten with source per sound.
+- **Checked/changed:** we listened to every clip in Unity; two ElevenLabs clips came out near-silent and were regenerated with new prompts; the old Freesound files that are no longer used were removed from the repo. Trim points, volumes and 3D distances were tuned by hand in the editor.
+
 ---
 
-Total entries: 11. Members: Omer Yigit Satil (Cerezzass), Merve Meva Tansal (scrltrn), Azal Tayyab (cinnominbon).
+Total entries: 12. Members: Omer Yigit Satil (Cerezzass), Merve Meva Tansal (scrltrn), Azal Tayyab (cinnominbon).

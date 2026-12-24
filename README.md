@@ -70,9 +70,9 @@ See [Docs/AI_PROMPT_LOG.md](Docs/AI_PROMPT_LOG.md) for which tools were used, by
 
 ## 5. Scope
 
-**Size:** one level on one fixed screen. One shift is 8 minutes (06:00 to 06:00 in game time), and a full session is 5–10 minutes. It has three drinks (Espresso, Cappuccino, Black Midnight Drip) and four human patron types plus their mimic versions.
+**Size:** one café, one shift, first person behind the counter. One shift is 8 minutes (06:00 to 06:00 in game time), and a full session is 5–10 minutes. It has three drinks (Espresso, Cappuccino, Black Midnight Drip) and four human patron types plus their mimic versions.
 
-**Not in the game:** free movement or camera scrolling, extra levels, branching storylines, voice acting, mid-shift saving, multiplayer, mobile or console versions.
+**Not in the game:** leaving the counter, extra levels, branching storylines, voice acting, mid-shift saving, multiplayer, mobile or console versions.
 
 ## 6. Audio Vision
 
@@ -100,52 +100,53 @@ Sound **never reveals a mimic before the player decides**. Spotting them stays a
 
 ## 7. Sound List
 
-| # | Sound | Category | Trigger | Where / When | Source | Why | Status |
-|---|-------|----------|---------|--------------|--------|-----|--------|
-| 1 | Rain on window | Ambience | Game state | Whole shift (2D loop) | Internet – [Freesound, hoshisato](https://freesound.org/people/hoshisato/sounds/825226/) | Separates the cold outside from the warm café | Planned |
-| 2 | Café room tone (fridge hum) | Ambience | Game state | Whole shift (2D loop) | Own recording | Makes the room feel real | Planned |
-| 3 | Neon sign buzz and flicker | Ambience | Game state | From 18:00 | Internet – Freesound CC0, link TBD | First sign that something is off | Planned |
-| 4 | Low night drone | Ambience | Game state | From 00:00 | AI – ElevenLabs, prompt: “low eerie drone, slow, dark, no melody, seamless loop” | Raises tension late in the shift | Planned |
-| 5 | Lo-fi background track | Music | Game state | Title menu and shift | Internet – royalty-free track, link TBD | Sets the cozy mood | Planned |
-| 6 | Door bell | SFX | Game state | A customer enters | Own recording (small bell) | Announces a new customer | Planned |
-| 7 | Patron footsteps (tile) | Foley | Movement (animation event) | Walking in and out | Own recording | Gives patrons weight and presence | Planned |
-| 8 | Station switch | UI | Key press | A / D or click on a station | Own recording (soft wooden tap) | Confirms where the focus is | Planned |
-| 9 | Coffee grinder | Foley | Key press | While E is held | Own recording | Feedback for the grind hold | Planned |
-| 10 | Tamp | Foley | UI click | Tamping step | Own recording | Confirms the step was not skipped | Planned |
-| 11 | Espresso extraction | SFX | Key press | From start to stop of the shot | Own recording | Helps the player time the shot | Planned |
-| 12 | Milk steam wand | SFX | Key press | While steaming | Own recording, pitch driven by milk temperature in Unity | Helps the player stop in the right range | Planned |
-| 13 | Cup slides on counter | Foley | Key press | Space, drink served | Own recording | Confirms the serve | Planned |
-| 14 | Coins and tip | SFX | Game state | Human accepts a drink | Own recording; extra coins for a perfect tip | Reward and quality feedback | Planned |
-| 15 | ID card and clipboard | Foley | Key press | ID close-up opens | Own recording | Makes the check feel physical | Planned |
-| 16 | Impatient finger tapping | Foley | Game state | Patience below 25% | Own recording | Warns the player while they look elsewhere | Planned |
-| 17 | Security alarm | SFX | Key press | R, customer rejected | Internet – Freesound CC0, link TBD | Makes rejecting feel serious | Planned |
-| 18 | Mimic reveal stinger | SFX | Game state | A rejected customer was a mimic | AI – ElevenLabs, prompt: “short distorted glitch stinger, wet and unnatural, 1 second” | Confirms a correct catch | Planned |
-| 19 | Mimic attack glitch | SFX | Game state | A mimic was served | AI – ElevenLabs, prompt: “violent digital glitch attack with deep impact, 2 seconds” | Makes a breach unmistakable | Planned |
-| 20 | Wrong drink / reputation loss | UI | Game state | Wrong drink, human rejected or patience runs out | Own recording (dull cup thud) | Tells the player they lost reputation | Planned |
-| 21 | Management note | UI | Game state | A new note is pinned (story beats) | Own recording (paper and pin) | Draws attention to story and rules | Planned |
-| 22 | Button click | UI | UI click | Menus and pause screen | Own recording | Basic menu feedback | Planned |
-| 23 | Shift pass / fail jingle | Music | Game state | Shift-end summary | Internet – royalty-free, link TBD | Closes the session | Planned |
+All 30 files live in `Assets/Audio/` as WAV, 48 kHz, 16-bit, normalized to about -1 dB. World sounds are mono and play as 3D from their object; music, ambience beds and UI are 2D. Every AudioSource is routed to the **Music**, **SFX** or **Ambience** group of `Assets/Audio/NightShiftMixer.mixer`. Wiring: menu *Night Shift → Wire Sound Bank From Assets-Audio* fills `Assets/Data/NightShiftSoundBank.asset` by file name. Cue logic: `Assets/SCRIPTS/NightShift/Audio/AudioManager.cs`.
+
+EL = AI-generated with ElevenLabs Sound Effects (prompt in the Source column). Trigger types used: game state, key press, UI click, movement, continuous (pitch driven by a value), distance (3D).
+
+| # | Sound | File | Category | Trigger | 2D/3D · Mixer | Where / When | Source | Status |
+|---|-------|------|----------|---------|---------------|--------------|--------|--------|
+| 1 | Rain on window | `amb_rain_window_loop_01.wav` | Ambience | Game state | 2D stereo loop · Ambience | Whole shift | EL: "steady rain against a window at night, heard from inside a quiet cafe, seamless loop, no thunder" | Implemented |
+| 2 | Café room tone (fridge hum) | `amb_cafe_roomtone_loop_01.wav` | Ambience | Game state | 2D stereo loop · Ambience | Whole shift | EL: "quiet cafe room tone at night, refrigerator hum, faint electrical buzz, seamless loop" | Implemented |
+| 3 | Neon sign buzz | `amb_neon_buzz_loop_01.wav` | Ambience | Game state (fades in from 18:00, flicker-modulated) | 3D mono at the sign · Ambience | From 18:00 | EL: "old neon sign electrical buzz with occasional stutter and flicker, close, seamless loop" | Implemented |
+| 4 | Low night drone | `amb_night_drone_loop_01.wav` | Ambience | Game state (fades in after 00:00) | 2D stereo loop · Ambience | After 00:00 | EL: "low eerie drone, slow, dark, no melody, seamless loop" | Implemented |
+| 5 | Lo-fi background track | `mus_lofi_cafe_loop_01.wav` | Music | Game state | 2D stereo loop · Music | Title and shift, ducked on pause | EL: "warm lo-fi hip hop beat loop, vinyl crackle, soft electric piano chords, 80 bpm, seamless loop, no vocals" | Implemented |
+| 6 | Door bell | `sfx_doorbell_ring_01.wav` | SFX | Game state (patron enters) | 3D mono at the door · SFX | A patron steps in | **Own recording: Merve Meva Tansal** | Implemented |
+| 7 | Patron footsteps (3 variations) | `fol_footstep_wood_01..03.wav` | Foley | Movement | 3D mono at the patron · SFX | Walking in and out; random clip + pitch 0.92–1.08 | **Own recording: Azal Tayyab** | Implemented |
+| 8 | Station switch tap | `ui_station_switch_01.wav` | UI | Key press (A/D, click) | 2D · SFX | Focus moves between stations | **Own recording: Merve Meva Tansal** (wooden object set on a table) | Implemented |
+| 9 | Coffee grinder | `fol_grinder_run_loop_01.wav` | Foley | Key press (hold E) | 3D mono at the machine · SFX | While grinding | EL: "electric coffee grinder running, crushing beans, steady motor, seamless loop, close" | Implemented |
+| 10 | Tamp | `fol_tamper_press_01.wav` | Foley | Key press | 3D mono at the machine · SFX | Tamping step | EL: "espresso tamper pressing coffee grounds into a metal portafilter, single firm press with a small twist" | Implemented |
+| 11 | Espresso extraction | `sfx_espresso_pour_loop_01.wav` | SFX | Continuous (pitch and volume follow shot progress, sputters near burning) | 3D mono at the machine · SFX | From start to stop of the shot, also the drip station | Internet: [Freesound, samplecat "coffee in cup"](https://freesound.org/people/samplecat/sounds/11578/) CC0 | Implemented |
+| 12 | Milk steam wand | `sfx_steam_wand_loop_01.wav` | SFX | Continuous (pitch 0.80–1.52 follows milk temperature) | 3D mono at the machine · SFX | While steaming | **Own recording: Azal Tayyab** (kettle) | Implemented |
+| 13 | Cup slides on counter | `fol_cup_slide_counter_01.wav` | Foley | Key press (Space, serve) | 3D mono at the serving mat · SFX | Drink served | **Own recording: Merve Meva Tansal** | Implemented |
+| 14 | Coins and tip (3 variations) | `sfx_coins_tip_01..03.wav` | SFX | Game state (human served) | 2D · SFX | Payment; perfect tip plays higher pitch | **Own recording: Azal Tayyab** | Implemented |
+| 15 | ID card and clipboard | `fol_clipboard_paper_01.wav` | Foley | Key press (ID opens) | 2D · SFX | ID close-up opens | EL: "picking up a clipboard and flipping a paper card, metal clip click, close, dry" | Implemented |
+| 16 | Impatient finger tapping | `fol_finger_tap_loop_01.wav` | Foley | Game state (patience < 25 %, interval shrinks with urgency) | 3D mono at the patron · SFX | Patron waiting too long | EL: "impatient fingers drumming on a wooden table, four fingers rolling, seamless loop" | Implemented |
+| 17 | Security alarm | `sfx_alarm_security_01.wav` | SFX | Key press (R) | 2D · SFX | Patron rejected | EL: "short security alarm burst, electronic siren, two beeps, dry" | Implemented |
+| 18 | Mimic reveal stinger | `sfx_mimic_reveal_01.wav` | SFX | Game state (rejected patron was a Mimic) | 2D · SFX | Correct catch | EL: "short distorted glitch stinger, wet and unnatural, 1 second" | Implemented |
+| 19 | Mimic attack glitch | `sfx_mimic_attack_01.wav` | SFX | Game state (a Mimic was served) | 2D · SFX | Breach | EL: "violent digital glitch attack with deep sub impact, 2 seconds" | Implemented |
+| 20 | Rep loss / wrong drink | `ui_rep_loss_thud_01.wav` | UI | Game state | 2D · SFX | Wrong drink, human rejected, patience out | **Own recording: Merve Meva Tansal** (same take as #8, pitched down) | Implemented |
+| 21 | Management note pinned | `ui_note_pin_01.wav` | UI | Game state (story beat) | 2D · SFX | New note on the board | EL: "paper note rustle then a push pin pressed into a cork board, close" | Implemented |
+| 22 | Button click | `ui_button_click_01.wav` | UI | UI click | 2D · SFX | Menus, pause, ID buttons | EL: "a single mechanical keyboard key press, crisp click, close mic" | Implemented |
+| 23 | Shift pass / fail jingle | `mus_shift_pass_01.wav`, `mus_shift_fail_01.wav` | Music | Game state (shift end) | 2D stereo · SFX | End screen | EL: pass "short warm electric piano resolve, three ascending notes"; fail "short detuned minor piano sting, dark and hollow" | Implemented |
+| 24 | Uncanny answer tell | `sfx_uncanny_tell_01.wav` | SFX | Game state (a Mimic's AI answer slips) | 2D · SFX | With the light flicker | EL: "a short reversed whispering voice swelling up with a sharp electrical crackle, eerie" | Implemented |
+| 25 | Jumpscare sting | `sfx_jumpscare_sting_01.wav` | SFX | Game state (shift lost) | 2D, own source, ignores SFX slider · SFX | The last patron lunges at the camera | EL: "horror jumpscare sting, screaming distorted brass and sub bass impact, 1.5 seconds" | Implemented |
+
+**Own recordings (minimum 4 for 3 people): 6.** Azal Tayyab: steam wand (kettle), footsteps, coins. Merve Meva Tansal: door bell, cup slide, wooden tap. Recorded on phones, converted and trimmed by Omer Yigit Satil with ffmpeg.
+
+**Variation:** footsteps and coins pick a random clip each time; every one-shot also gets a small random pitch. **Silence and dynamics:** music and ambience duck to 45 % on pause and cut to zero in the second before the jumpscare; the night drone only fades in after midnight; the neon buzz follows the flicker.
 
 ## 8. Credits & Licences
 
 | Asset | Author / tool | Link | Licence |
 |-------|---------------|------|---------|
-
-| The sound of rain pouring on a balcony | hoshisato (Freesound) | [freesound.org](https://freesound.org/people/hoshisato/sounds/825226/) | CC0 1.0 |
-| Neon buzz, security alarm | TBD (Freesound) | TBD | CC0 only |
-| Lo-fi track, pass / fail jingle | TBD | TBD | TBD (royalty-free) |
-| Night drone, mimic stinger, attack glitch | AI-generated with ElevenLabs Sound Effects | [elevenlabs.io](https://elevenlabs.io) | Free plan: non-commercial use, credit “elevenlabs.io” |
-
-| coffee in cup | samplecat (Freesound) | [freesound.org](https://freesound.org/people/samplecat/sounds/11578/) |http://creativecommons.org/publicdomain/zero/1.0/ |
-|Walk Footstep with Clothing Foley 6 (Hard Floor/Wooden)| EvanBoyerman (Freesound) | [freesound.org](https://freesound.org/people/EvanBoyerman/sounds/754787/) |https://creativecommons.org/licenses/by/4.0/|
-| Case Register Fake | CapsLok (Freesound) | [freesound.org](https://freesound.org/people/CapsLok/sounds/184438/) |http://creativecommons.org/publicdomain/zero/1.0/ |
-| sh_shop_door_bell_openclose | shall555 (Freesound) | [freesound.org](https://freesound.org/people/shall555/sounds/72197/) |https://creativecommons.org/licenses/by/4.0/ |
-|BELLMisc_Call Bell Ring Multiple 01_KVV AUDIO| KVV_Audio (Freesound) | [freesound.org](https://freesound.org/people/KVV_Audio/sounds/803259/) |https://creativecommons.org/licenses/by/4.0/ |
-|Kettle_Set and Beep| connorgrail (Freesound) | [freesound.org](https://freesound.org/people/connorgrail/sounds/578417/) |http://creativecommons.org/publicdomain/zero/1.0/ |
-
-Foley, kettle boiling sound- Azal Tayyab
-
+| Door bell, cup slide, wooden tap | Own recordings, Merve Meva Tansal | — | Team |
+| Steam wand (kettle), footsteps, coins | Own recordings, Azal Tayyab | — | Team |
+| Rain, room tone, neon buzz, night drone, lo-fi loop, grinder, tamp, clipboard, finger tapping, alarm, mimic stinger, mimic attack, note pin, button click, pass/fail jingles, uncanny tell, jumpscare sting | AI-generated with ElevenLabs Sound Effects (prompts in section 7) | [elevenlabs.io](https://elevenlabs.io) | ElevenLabs terms; credit "elevenlabs.io" |
+| coffee in cup (espresso pour) | samplecat (Freesound) | [freesound.org](https://freesound.org/people/samplecat/sounds/11578/) | CC0 1.0 |
 | Patron dialogue (text) | Generated at runtime on the player's PC with Ollama + Llama 3.2 3B, plus a team-written fallback pool | [ollama.com](https://ollama.com) | Llama 3.2 Community License; Ollama MIT |
+| Fonts: Special Elite, Courier Prime | Google Fonts | [fonts.google.com](https://fonts.google.com) | SIL Open Font License |
+| Café models, patron body | Blender, Team Triple T | — | Team |
 
-
+Earlier Freesound downloads that are no longer used in the game (hoshisato rain, EvanBoyerman footsteps, CapsLok register, shall555 door bell, KVV_Audio call bell, connorgrail kettle) were removed from the repository in the final audio pass.
 

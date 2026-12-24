@@ -6,6 +6,24 @@ namespace NightShift.Audio
     [CreateAssetMenu(fileName = "NightShiftSoundBank", menuName = "Night Shift/Sound Bank (23 GDD Sounds)")]
     public class SoundBankSO : ScriptableObject
     {
+        [Header("Mixer")]
+        [Tooltip("Audio Mixer with Music, SFX and Ambience groups under Master. Every AudioSource is routed to one of them.")]
+        public UnityEngine.Audio.AudioMixer Mixer;
+
+        [Header("Variations (random clip per play)")]
+        [Tooltip("#7 Patron footstep variations. If set, a random clip is picked each step (own recording: Azal).")]
+        public AudioClip[] PatronFootstepVariations;
+
+        [Tooltip("#14 Coin variations. If set, a random clip is picked each time coins are paid.")]
+        public AudioClip[] CoinVariations;
+
+        [Header("Extra cues (#24 - #25)")]
+        [Tooltip("#24 Uncanny answer tell - a Mimic's answer slips")]
+        public AudioClip UncannyTell;
+
+        [Tooltip("#25 Jumpscare sting - shift lost")]
+        public AudioClip JumpscareSting;
+
         [Header("Ambience & Music (#1 - #5)")]
         [Tooltip("Combined seamless loop (#1 Rain + #2 Fridge/Room + #3 Neon Buzz + #4 Midnight Undertone). Overrides individual procedural ambience fallbacks when assigned.")]
         public AudioClip UnifiedCafeAmbience;
