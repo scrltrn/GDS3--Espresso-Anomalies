@@ -21,6 +21,7 @@ A cozy-horror night shift where you brew coffee, check IDs and try not to serve 
 | Windows build (`NightShift_Windows.zip`, 40 MB) | Uzem submission |
 | Trailer (45 s, 1080p) | Uzem submission |
 | Full gameplay video (8:48, 1080p) | https://drive.google.com/file/d/1GDkjAMHj9DT85Z40J3zSOAyWlYDweK91/view |
+| **Sound final gameplay video** (2–3 min, final audio mix, mixer routing and 3D sounds) | https://drive.google.com/file/d/1drmixVdMzsyI1NmwiKqoTWQfm7z8z6qp/view |
 | Source | this repository, branch `main` |
 
 Unzip the build and run `NightShift.exe`. Windows 10/11, 64-bit, no install. For live AI patron answers start Ollama first (section 4b); without it the game uses hand-written lines. Headphones recommended: the jumpscare is loud by design.
@@ -131,6 +132,8 @@ EL = AI-generated with ElevenLabs Sound Effects (prompt in the Source column). T
 | 23 | Shift pass / fail jingle | `mus_shift_pass_01.wav`, `mus_shift_fail_01.wav` | Music | Game state (shift end) | 2D stereo · SFX | End screen | EL: pass "short warm electric piano resolve, three ascending notes"; fail "short detuned minor piano sting, dark and hollow" | Implemented |
 | 24 | Uncanny answer tell | `sfx_uncanny_tell_01.wav` | SFX | Game state (a Mimic's AI answer slips) | 2D · SFX | With the light flicker | EL: "a short reversed whispering voice swelling up with a sharp electrical crackle, eerie" | Implemented |
 | 25 | Jumpscare sting | `sfx_jumpscare_sting_01.wav` | SFX | Game state (shift lost) | 2D, own source, ignores SFX slider · SFX | The last patron lunges at the camera | EL: "horror jumpscare sting, screaming distorted brass and sub bass impact, 1.5 seconds" | Implemented |
+
+**Gameplay video with the final mix:** https://drive.google.com/file/d/1drmixVdMzsyI1NmwiKqoTWQfm7z8z6qp/view (too large for the repository, hosted on Google Drive, anyone with the link).
 
 **Own recordings (minimum 4 for 3 people): 6.** Azal Tayyab: steam wand (kettle), footsteps, coins. Merve Meva Tansal: door bell, cup slide, wooden tap. Recorded on phones, converted and trimmed by Omer Yigit Satil with ffmpeg.
 
